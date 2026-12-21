@@ -1,11 +1,15 @@
 # Skills
 
-Skills for [Claude Code](https://claude.com/claude-code). Each one is a folder with a `SKILL.md` file that tells Claude how to do a particular kind of task.
+Concise skills for [Claude Code](https://claude.com/claude-code). Each one is a folder with a `SKILL.md` file that tells Claude how to do a particular kind of task.
 
 | Skill | What it does |
 |---|---|
 | [explore-codebase](coding/explore-codebase/SKILL.md) | Explains how a code base works in a short, plain-language document with diagrams. You ask questions by adding comments to the document, and Claude revises it to answer them. |
 | [write-skill](.claude/skills/write-skill/SKILL.md) | Guides you through creating a skill, from interview to testing. |
+
+## Skills Manifesto
+
+I believe the best context is short context. If you can get away with saying it in fewer words, you probably should. Being concise will inadvertently bleed into making the agents output more concise. This library of skills is a set of just long enough skills to get the jobs done.
 
 ## Install
 
