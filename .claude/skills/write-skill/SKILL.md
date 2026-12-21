@@ -69,7 +69,7 @@ Write two or three versions that differ in a way that matters, such as how much 
 
 ### 7. Test with the user
 
-Try the skill on two or three real requests in a fresh session or subagent, since this conversation can hide gaps in the skill. Compare with the result without the skill, and review both with the user against what they said success looks like. If the skill is conversational, offer to have an agent play the user, with facts it reveals only when asked. If the skill will be shared, revised often, or invoked automatically, offer to save the requests as a test set, including some that should not invoke it if it is automatic. Revise and repeat until the user is satisfied.
+Try the skill on two or three real requests in a fresh session or subagent, since this conversation can hide gaps in the skill. Compare with the result without the skill, and review both with the user against what they said success looks like. If the skill is conversational, offer to have an agent play the user, with facts it reveals only when asked. If the skill will be shared, revised often, or invoked automatically, offer to save the requests as a test set, including some that should not invoke it if it is automatic. After each round, revise and offer to test again, suggesting what the next test should cover, until the user is satisfied.
 
 ## Cautions
 
