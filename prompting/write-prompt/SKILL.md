@@ -7,7 +7,6 @@ description: >-
   improving the behavior of an existing one, such as when it ignores
   instructions, gives inconsistent output, leans toward a positive label, or
   makes things up.
-disable-model-invocation: true
 ---
 
 Write and tune instructions that an LLM follows reliably and without bias.

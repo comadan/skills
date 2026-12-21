@@ -1,7 +1,6 @@
 ---
 name: write-skill
 description: Writes and revises agent skills (SKILL.md files) interactively with the user. Use when the user wants to create, edit, or fix an agent skill.
-disable-model-invocation: true
 ---
 
 # Write a skill
