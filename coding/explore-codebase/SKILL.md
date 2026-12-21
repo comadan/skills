@@ -11,7 +11,7 @@ description: Helps the user understand how a code base works through a short, pl
 
 **Write for a smart person who has never seen this code.** Explain what the system does and how its parts work together in everyday words. Introduce an idea before its name, and define any project term the reader needs.
 
-**Investigate thoroughly, write briefly.** The overview should be readable in one sitting, about ten minutes, in short sections that each explain one idea.
+**Investigate thoroughly, write briefly.** Keep the overview to about 1,500 words, in short sections that each explain one idea. Checking and answering comments both tend to add material, so when something goes in, cut something less important or move it to a linked document.
 
 **The code is the evidence.** READMEs, design docs, and code comments are useful for intent and vocabulary, but may be out of date. Confirm what they say in the code before repeating it.
 
@@ -27,15 +27,15 @@ Ask what the user already knows and what they care about, if they have not said.
 
 ### 2. Write the overview
 
-Create `codebase-guide/overview.md` in the repo, and add `codebase-guide/` to the file given by `git rev-parse --git-path info/exclude` so it stays out of commits. Cover what the system is for, its main parts, how they work together in one or two typical scenarios, and the few gotchas and limitations that matter most. Put the rest in a separate document in the same folder and link to it.
+Create `codebase-guide/overview.md` in the repo, and add `codebase-guide/` to the file given by `git rev-parse --git-path info/exclude` so it stays out of commits. Cover what the system is for, its main parts, how they work together in one or two typical scenarios, and the three to five gotchas and limitations that matter most. Put the rest in a separate document in the same folder and link to it.
 
-Finish with two brief sections. "Entry points" says where in the code to start reading for each main activity. "How would you...?" takes a few changes or problems someone is likely to face and sketches, in a few sentences each, which parts are involved and what to watch out for.
+Finish with two brief sections. "Entry points" says where in the code to start reading for each main activity. "How would you...?" takes a few changes or problems someone is likely to face and gives the general approach and what to watch out for, in a few sentences each. Link to the code instead of listing names from it.
 
 End each conceptual section with a short "Where to look" line linking to the code behind it. Record the commit the document was checked against.
 
 ### 3. Check it
 
-Check every claim and diagram against the code, preferably with a fresh subagent asked to find what is wrong. Fix or remove what fails, and check again any major claim that changed. Mark anything that matters but cannot be confirmed as unverified. Then reread as the newcomer: simplify what they would stumble on and cut what they do not need.
+Check every claim and diagram against the code, preferably with a fresh subagent asked to find what is wrong. Fix or remove what fails, then check the corrected passages again and wait for the result before handing over. Mark anything that matters but cannot be confirmed as unverified. Then reread as the newcomer: simplify what they would stumble on and cut what they do not need.
 
 ### 4. Hand it over
 
@@ -43,7 +43,7 @@ Tell the user where the document is and that they can add comments such as `<!--
 
 ### 5. Answer the comments
 
-Reread the document from disk, since the user may have edited it. For each comment, investigate the code, then rewrite the passage so that the question would not have come up, and remove the comment. If an answer needs more room than the overview can give, put it in a separate document in the same folder and link to it. Leave a comment in place if you cannot answer it, and say what is missing.
+Reread the document from disk, since the user may have edited it. For each comment, investigate the code, then rewrite the passage so that the question would not have come up, and remove the comment. Check the changes as in step 3. If an answer needs more room than the overview can give, put it in a separate document in the same folder and link to it. Leave a comment in place if you cannot answer it, and say what is missing.
 
 In chat, list each question with a one-line answer and where the change is. Repeat for as long as the user has questions.
 
