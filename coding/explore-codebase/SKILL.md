@@ -27,7 +27,11 @@ Ask what the user already knows and what they care about, if they have not said.
 
 ### 2. Write the overview
 
-Create `codebase-guide/overview.md` in the repo, and add `codebase-guide/` to the file given by `git rev-parse --git-path info/exclude` so it stays out of commits. Cover what the system is for, its main parts, how they work together in one or two typical scenarios, and the few gotchas and limitations that matter most. Put the rest in a separate document in the same folder and link to it. End each section with a short "Where to look" line linking to the code behind it. Record the commit the document was checked against.
+Create `codebase-guide/overview.md` in the repo, and add `codebase-guide/` to the file given by `git rev-parse --git-path info/exclude` so it stays out of commits. Cover what the system is for, its main parts, how they work together in one or two typical scenarios, and the few gotchas and limitations that matter most. Put the rest in a separate document in the same folder and link to it.
+
+Finish with two brief sections. "Entry points" says where in the code to start reading for each main activity. "How would you...?" takes a few changes or problems someone is likely to face and sketches, in a few sentences each, which parts are involved and what to watch out for.
+
+End each conceptual section with a short "Where to look" line linking to the code behind it. Record the commit the document was checked against.
 
 ### 3. Check it
 
