@@ -27,3 +27,7 @@ Ask for what you want ("help me understand this code base"), or type the skill's
 ## Add a skill
 
 Open this repo in Claude Code and run `/write-skill`. Put the new skill in the folder for its topic, such as `coding`. Only skills for working on this repo belong in `.claude/skills`.
+
+## License
+
+[MIT](LICENSE)
