@@ -1,0 +1,29 @@
+# Skills
+
+Skills for [Claude Code](https://claude.com/claude-code). Each one is a folder with a `SKILL.md` file that tells Claude how to do a particular kind of task.
+
+| Skill | What it does |
+|---|---|
+| [explore-codebase](coding/explore-codebase/SKILL.md) | Explains how a code base works in a short, plain-language document with diagrams. You ask questions by adding comments to the document, and Claude revises it to answer them. |
+| [write-skill](.claude/skills/write-skill/SKILL.md) | Guides you through creating a skill, from interview to testing. |
+
+## Install
+
+Clone this repo, then link the skills you want into your personal skills folder. Run this from the root of the repo:
+
+```sh
+mkdir -p ~/.claude/skills
+ln -s "$PWD/coding/explore-codebase" ~/.claude/skills/
+```
+
+The skill is then available in all your projects, and pulling this repo updates it.
+
+`write-skill` needs no install when you are working in this repo. To use it elsewhere, link `.claude/skills/write-skill` the same way.
+
+## Use
+
+Ask for what you want ("help me understand this code base"), or type the skill's name, such as `/explore-codebase`.
+
+## Add a skill
+
+Open this repo in Claude Code and run `/write-skill`. Put the new skill in the folder for its topic, such as `coding`. Only skills for working on this repo belong in `.claude/skills`.
