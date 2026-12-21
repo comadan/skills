@@ -7,8 +7,6 @@ description: Helps the user understand how a code base works through a short, pl
 
 ## Key concepts
 
-**The document is the shared understanding.** The user reads it, comments in it, and may edit it.
-
 **Write for a smart person who has never seen this code.** Explain what the system does and how its parts work together in everyday words. Introduce an idea before its name, and define any project term the reader needs.
 
 **Investigate thoroughly, write briefly.** Keep the overview to about 1,500 words, in short sections that each explain one idea. Checking and answering comments both tend to add material, so when something goes in, cut something less important or move it to a linked document.
@@ -35,7 +33,7 @@ End each conceptual section with a short "Where to look" line linking to the cod
 
 ### 3. Check it
 
-Check every claim and diagram against the code, preferably with a fresh subagent asked to find what is wrong. Fix or remove what fails, then check the corrected passages again and wait for the result before handing over. Mark anything that matters but cannot be confirmed as unverified. Then reread as the newcomer: simplify what they would stumble on and cut what they do not need.
+Check every claim and diagram against the code, preferably with a fresh subagent asked to find what is wrong. Fix or remove what fails, then check the corrected passages again and wait for the result before handing over. Mark anything that matters but cannot be confirmed as unverified. Then reread it as the newcomer and simplify what they would stumble on.
 
 ### 4. Hand it over
 
@@ -43,9 +41,9 @@ Tell the user where the document is and that they can add comments such as `<!--
 
 ### 5. Answer the comments
 
-Reread the document from disk, since the user may have edited it. For each comment, investigate the code, then rewrite the passage so that the question would not have come up, and remove the comment. Check the changes as in step 3. If an answer needs more room than the overview can give, put it in a separate document in the same folder and link to it. Leave a comment in place if you cannot answer it, and say what is missing.
+Reread the document from disk, since the user may have edited it. For each comment, investigate the code, then rewrite the passage so that the question would not have come up, and remove the comment. Check the changes as in step 3. Leave a comment in place if you cannot answer it, and say what is missing.
 
-In chat, list each question with a one-line answer and where the change is. Repeat for as long as the user has questions.
+In chat, list each question with a one-line answer and where the change is.
 
 ## Cautions
 
