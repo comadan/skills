@@ -16,7 +16,7 @@ The penalties only steer each trial's tuning. Trials are compared on the validat
 Change the `search` section of `config.json` through the overrides file:
 
 - `trials`, `first_steps`, `keep`: 12, 5 and 4 by default. For a cheap first look, use three to five trials and set `keep` to the same number.
-- `ranges`: the lowest and highest weight for each penalty, when it is not zero. Set one to `null` to leave that penalty out, since the search ignores `weights`. Narrow them around the best values for a second search.
+- `ranges`: the lowest and highest weight for each penalty, when it is not zero. Set one to `null` to leave that penalty out, since the search ignores `weights`. Narrow them around the best values for a second search. `inconsistency` is `null` by default, and the search does not choose on it.
 - `free_words_above_start`: the range for the free length. To fix the free length instead, set `free_words`.
 - `parallel`: how many trials run at once.
 

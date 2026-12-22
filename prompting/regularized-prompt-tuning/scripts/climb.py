@@ -9,6 +9,7 @@ same command again resumes an unfinished run.
 """
 import argparse
 import collections
+import itertools
 import json
 import math
 import random
@@ -25,14 +26,17 @@ EDIT_SCHEMA = {
 PRICES = {
     "length": "{:g} points per 300 words over the free length", "perplexity": "{:g} points per unit of added surprise (unnatural wording)",
     "conceptual": "{:g} points per conceptual instruction", "specific": "{:g} points per specific instruction",
-    "one_off": "{:g} points per one-off special case"}
+    "one_off": "{:g} points per one-off special case",
+    "inconsistency": "{:g} points per 1% chance that two runs on the same input give different answers"}
 
 
-def show_example(row, example, with_evidence=True):
+def show_example(row, example, with_evidence=True, repeats=False):
     lines = [f"<input>{example['input']}</input>", f"Correct answer: {row['label']}",
              f"Model's answer: {row['prediction'] if row['prediction'] is not None else 'none'}"]
     if with_evidence:
         lines.append(f"Evidence the model gave: {row['evidence'] or 'none'}")
+    if repeats and len(set(answers(row))) > 1:
+        lines.append(f"The answer changes between runs: {', '.join(str(a) for a in answers(row))}")
     return "\n".join(lines)
 
 
@@ -67,9 +71,26 @@ def show_confusions(rows, labeled):
     return f"All {sum(wrong.values())} failures by type, most common first:\n" + "\n".join(lines) + "\n\nA random sample of them:\n\n"
 
 
+def answers(row):
+    """The answers from every pass so far."""
+    return row.get("answers") or [row["prediction"]]
+
+
+def inconsistency(rows, score):
+    """Chance that two runs on the same input disagree, averaged over the inputs.
+
+    For labels this is the unbiased Gini impurity, K / (K - 1) * (1 - sum of p^2). Pairs of
+    answers are compared with the task's scorer, so near misses on a scale count for less.
+    """
+    def apart(a, b):
+        return 0.0 if a == b else 1.0 if a is None or b is None else 1 - (score(a, b) + score(b, a)) / 2
+    return statistics.mean(statistics.mean(apart(a, b) for a, b in itertools.combinations(answers(r), 2)) for r in rows)
+
+
 def average(old, new, passes):
     """Add one more scoring pass to per-example scores. Keeps a wrong answer as the one to show."""
-    return [{**(n if n["score"] < o["score"] else o), "score": (o["score"] * passes + n["score"]) / (passes + 1)}
+    return [{**(n if n["score"] < o["score"] else o), "score": (o["score"] * passes + n["score"]) / (passes + 1),
+             "answers": answers(o) + answers(n)}
             for o, n in zip(old, new)]
 
 
@@ -105,6 +126,8 @@ class Climb:
         self.llm = LLM(config, client, spent=json.loads(self.spent_path.read_text()) if self.spent_path.exists() else 0.0)
         self.classifier = Classifier(self.llm, task, self.dir)
         self.measure = Measurer(config, self.llm, self.dir / "measurements")
+        self.price = config["weights"].get("inconsistency", 0)
+        self.repeats = max(2, config["consistency_passes"]) if self.price else 1
 
     def save_spent(self):
         """Kept apart from the state, so that spending counts even when a step or scoring fails."""
@@ -119,6 +142,8 @@ class Climb:
     def scored(self, prompt, rows, measured, passes=1):
         parts = penalties(measured, self.state["start"] if self.state else measured, self.config)
         score = mean_score(rows)
+        if self.price and passes > 1:  # One pass can't show it, so the cost is then a lower bound.
+            parts["inconsistency"] = self.price * 100 * inconsistency(rows, self.task.score)
         return {"prompt": prompt, "score": score, "penalties": parts, "measured": measured,
                 "cost": 100 * (1 - score) + sum(parts.values()), "rows": rows, "passes": passes}
 
@@ -130,6 +155,9 @@ class Climb:
         current = self.scored(prompt, self.classifier.run(prompt, train, "train"), measured)
         self.state = {"step": 0, "rejected_in_a_row": 0, "recent_rejections": [], "start": measured,
                       "current": current, "finished": False, "usd": 0.0}
+        while current["passes"] < self.repeats:
+            current = self.rescored(current, train)
+        self.state["current"] = current
         self.log(0, "start", current)
         self.save()
 
@@ -153,7 +181,7 @@ class Climb:
         reply = self.llm.call(
             "tuner", fill(template("tuner-system"), ADVICE=f"\n## Advice\n\n{advice}" if advice else "").strip(),
             fill(template("tuner-user"), SYSTEM=current["prompt"]["system"], USER=current["prompt"]["user"], COST=show_cost(current, self.state["start"], self.config),
-                 FAILURES=show_confusions(current["rows"], self.task.labels) + "\n\n".join(show_example(*p) for p in wrong) or "None",
+                 FAILURES=show_confusions(current["rows"], self.task.labels) + "\n\n".join(show_example(*p, repeats=bool(self.price)) for p in wrong) or "None",
                  SUCCESSES="\n\n".join(show_example(*p, with_evidence=False) for p in right) or "None",
                  REJECTED="\n".join(rejected) or "None"), EDIT_SCHEMA)
         append_jsonl(self.dir / "edits.jsonl", [{"step": step, "failures_shown": [p[1]["id"] for p in wrong], **reply}])
@@ -194,6 +222,8 @@ class Climb:
             if better() and self.config["confirm_wins"]:
                 result, current = self.rescored(result, train), self.rescored(current, train)
                 state["current"] = current
+            while better() and result["passes"] < self.repeats:
+                result = self.rescored(result, train)
             kept = better()
             self.log(number, "kept" if kept else "rejected", result, pattern=edit["pattern"], change=edit["change"],
                      passes=result["passes"], against=current["cost"])
@@ -238,16 +268,22 @@ class Climb:
         and the classifier stay the same."""
         path = self.dir / f"scores-{split}.json"
         scores = json.loads(path.read_text()) if path.exists() else {}
-        key = digest(prompt_id(prompt), json.dumps(self.config["models"]["classifier"], sort_keys=True), self.task.version(split))
+        key = digest(prompt_id(prompt), json.dumps(self.config["models"]["classifier"], sort_keys=True), self.task.version(split), str(self.repeats))
         if key not in scores:
             try:
-                rows = self.classifier.run(prompt, self.task.examples(split), split)
+                runs = [self.classifier.run(prompt, self.task.examples(split), split) for _ in range(self.repeats)]
             finally:
                 self.save_spent()
+            rows, calls = runs[0], [r for run in runs for r in run]
+            for passes, run in enumerate(runs[1:], 1):
+                rows = average(rows, run, passes)
             scores[key] = {"prompt": prompt_id(prompt), "score": mean_score(rows), "examples": len(rows),
-                           "input_from_cache": round(cached_share(rows), 2), "usd": sum(r["usd"] for r in rows), "names": []}
-            print(f"{name} on {split}: ${1000 * scores[key]['usd'] / len(rows):.3f} per 1,000 calls, "
+                           "input_from_cache": round(cached_share(calls), 2), "usd": sum(r["usd"] for r in calls), "names": []}
+            print(f"{name} on {split}: ${1000 * scores[key]['usd'] / len(calls):.3f} per 1,000 calls, "
                   f"{scores[key]['input_from_cache']:.0%} of the input read from the cache", flush=True)
+            if self.price:
+                scores[key]["inconsistency"] = inconsistency(rows, self.task.score)
+                print(f"{name} on {split}: two runs disagree on {scores[key]['inconsistency']:.1%} of inputs", flush=True)
         if name not in scores[key]["names"]:
             scores[key]["names"].append(name)
         path.write_text(json.dumps(scores, indent=2))

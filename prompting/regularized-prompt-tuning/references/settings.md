@@ -13,6 +13,7 @@ Each setting goes in the overrides file, with the same structure as `config.json
 
 - **Free length** (`free_words`, recommended): words that cost nothing, so a short prompt can grow. Suggest a reasonable length for the task, or ask. The default is 200, or the starting length if that is longer. Set it to 0 to turn it off.
 - **Judge passes** (`judge_passes`, 5 by default): the judge's counts vary, so it reads each prompt this many times, and the pass with the median price is used. Keep it odd. Fewer passes cost less but make the instruction prices noisier.
+- **Inconsistency** (`inconsistency` under `weights`, off by default): use it when the same input must get the same answer every time. It prices the chance that two runs on one input disagree. At a weight of 1, each percentage point costs as much as a point of wrong answers, and 0.5 is a reasonable start. It needs `consistency_passes` runs (3 by default) of the starting prompt, of any edit that could win, and of each validation or test scoring, so tell the user that the run costs more. The held-out rate is in `scores-validation.json`. Report it next to the score, because a prompt can be consistently wrong.
 - **Hard cap** (`max_words`, off by default): edits over this length are rejected, with or without penalties. Use it only for a real limit, such as a token budget.
 
 ## Caching
