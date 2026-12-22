@@ -1,0 +1,74 @@
+# How regularized prompt tuning works
+
+This page is for people. Claude follows [SKILL.md](SKILL.md).
+
+A tool that keeps fixing a prompt's mistakes tends to make the prompt longer and full of special cases. This skill treats a prompt like a model being trained: every addition has a price, and the result is judged on examples the tuning never saw.
+
+## The machine learning analogy
+
+Each part of classical training has a counterpart here.
+
+```mermaid
+flowchart TB
+  subgraph inner["Inner loop, on training data"]
+    direction LR
+    w["Model weights"] -.- p["The prompt"]
+    f["Forward pass"] -.- c["Classifier labels the examples"]
+    l["Training loss"] -.- e["Error rate"]
+    r["Regularization"] -.- n["Penalties for length, wording and narrow rules"]
+    g["Gradient"] -.- a["Tuner studies the failures"]
+    o["Optimizer step"] -.- d["One edit, kept only if the cost falls"]
+  end
+  subgraph outer["Outer loop, on validation data"]
+    direction LR
+    h["Hyperparameters"] -.- k["Penalty weights and free length"]
+    s["Hyperparameter search"] -.- t["Random search"]
+  end
+  subgraph final["Once, on test data"]
+    direction LR
+    u["Test set"] -.- v["Winning prompt"]
+  end
+  inner --> outer --> final
+```
+
+## The two loops
+
+Three LLM roles do the work, shown with rounded corners. Scripts do everything else, including deciding which edits to keep.
+
+```mermaid
+flowchart TB
+  draw["Draw penalty weights and a free length"] --> tuner
+  subgraph inner["Inner loop: tune the prompt on training data"]
+    tuner(["Tuner: reads failures, proposes one edit"]) --> check["Check: slots and locked sections unchanged, under the hard cap"]
+    check --> classifier(["Classifier: runs the prompt"])
+    check --> judge(["Judge: lists and types each instruction"])
+    classifier --> cost["Cost: errors plus penalties"]
+    judge --> cost
+    cost --> keep{"Lower cost, and still lower after a second scoring?"}
+    keep -->|"keep or undo, then repeat"| tuner
+  end
+  keep -->|"after the last step"| validation["Score on validation data, no penalties"]
+  validation -->|"next settings"| draw
+  validation -->|"settings with the best score"| test["Score on test data, once"]
+```
+
+Without a search, the inner loop runs once with the default weights.
+
+## What a prompt costs
+
+The cost is in accuracy points, and a lower cost is better.
+
+| Part | Price by default |
+| --- | --- |
+| Wrong answers | 1 point per percentage point |
+| Length | 5 points per 300 words over the free length |
+| Unnatural wording | 2 points per unit of added surprise under GPT-2 Large |
+| Specific instruction | 0.25 points each |
+| One-off special case | 1 point each |
+| Conceptual instruction | Free |
+
+Three optional settings shape this:
+
+- **Free length** (recommended): words that cost nothing, so a short prompt can grow.
+- **Locked sections** (recommended): text the tuner cannot change, which costs nothing. Use them for safety rules and other fixed wording.
+- **Hard cap**: a length the prompt can never pass, for a real limit such as a token budget.

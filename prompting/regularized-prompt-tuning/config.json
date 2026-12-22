@@ -1,0 +1,45 @@
+{
+  "models": {
+    "classifier": {"route": "api", "id": "claude-haiku-5-5", "effort": "low", "max_tokens": 4000},
+    "tuner": {"route": "api", "id": "claude-sonnet-5-6", "effort": "medium", "max_tokens": 16000},
+    "judge": {"route": "api", "id": "claude-sonnet-5-6", "effort": "low", "max_tokens": 16000}
+  },
+  "usd_per_million_tokens": {
+    "claude-haiku-5-5": {"input": 0.10, "output": 0.50},
+    "claude-sonnet-5-6": {"input": 2.00, "output": 10.00}
+  },
+  "weights": {
+    "length": 5.0,
+    "perplexity": 2.0,
+    "conceptual": 0.0,
+    "specific": 0.25,
+    "one_off": 1.0
+  },
+  "free_words": null,
+  "max_words": null,
+  "perplexity_model": "openai-community/gpt2-large",
+  "max_steps": 15,
+  "max_rejections_in_a_row": 5,
+  "confirm_wins": true,
+  "block_size": 100,
+  "failures_shown": 12,
+  "successes_shown": 4,
+  "workers": 16,
+  "max_spend_usd": 5.0,
+  "advice": "",
+  "search": {
+    "trials": 12,
+    "first_steps": 5,
+    "keep": 4,
+    "parallel": 2,
+    "free_words_above_start": [0, 300],
+    "zero_chance": 0.25,
+    "ranges": {
+      "length": [1, 20],
+      "perplexity": [0.5, 10],
+      "conceptual": [0.05, 0.5],
+      "specific": [0.05, 1],
+      "one_off": [0.25, 4]
+    }
+  }
+}
