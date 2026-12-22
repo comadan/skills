@@ -9,6 +9,7 @@ import argparse
 import json
 import math
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from common import LLM, digest, fill, load_config, priced, template
@@ -61,6 +62,23 @@ def judge(llm, prompt):
     return {"items": items, "unmatched_quotes": sum(plain(i["quote"]) not in plain(prompt) for i in items)}
 
 
+def judge_repeatedly(llm, prompt, passes):
+    with ThreadPoolExecutor(passes) as pool:
+        return list(pool.map(lambda _: judge(llm, prompt), range(passes)))
+
+
+def count(judged):
+    return {t: sum(i["type"] == t for i in judged["items"]) for t in TYPES}
+
+
+def median_pass(passes, weights):
+    """The pass with the middle price. Using one whole pass keeps the price and its list of
+    instructions in agreement."""
+    def price(judged):
+        return sum(weights[t] * n for t, n in count(judged).items()), len(judged["items"])
+    return sorted(passes, key=price)[(len(passes) - 1) // 2]
+
+
 class Measurer:
     """Measures prompts, skipping any part whose weight is zero unless asked for everything."""
 
@@ -90,8 +108,10 @@ class Measurer:
             name = self.config["perplexity_model"]
             out["surprise"] = self._cached("surprise", name + OPENING, prompt, lambda: self._surprise(prompt, name))
         if self.everything or any(weights[t] for t in TYPES):
-            judged = self._cached("judge", self.judge_version, prompt, lambda: judge(self.llm, prompt))
-            out.update({t: sum(i["type"] == t for i in judged["items"]) for t in TYPES})
+            passes = self.config["judge_passes"]
+            judged = median_pass(self._cached("judge", f"{self.judge_version} {passes} passes", prompt,
+                                              lambda: judge_repeatedly(self.llm, prompt, passes)), weights)
+            out.update(count(judged))
             out["unmatched_quotes"] = judged["unmatched_quotes"]
             out["instructions"] = judged["items"]
         return out

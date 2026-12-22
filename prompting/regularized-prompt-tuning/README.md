@@ -43,7 +43,7 @@ flowchart TB
   subgraph inner["Inner loop: tune the prompt on training data"]
     tuner(["Tuner: reads failures, proposes one edit"]) --> check["Check: slots and locked sections unchanged, under the hard cap"]
     check --> classifier(["Classifier: runs the prompt"])
-    check --> judge(["Judge: lists and types each instruction"])
+    check --> judge(["Judge, five times: lists and types each instruction"])
     classifier --> cost["Cost: errors plus penalties"]
     judge --> cost
     cost --> keep{"Lower cost, and still lower after a second scoring?"}
@@ -68,6 +68,8 @@ The cost is in accuracy points, and a lower cost is better.
 | Specific instruction | 0.25 points each |
 | One-off special case | 1 point each |
 | Conceptual instruction | Free |
+
+The judge's counts vary a little from one reading to the next. So it reads each prompt five times, and the reading with the median price counts.
 
 Three optional settings shape this:
 
