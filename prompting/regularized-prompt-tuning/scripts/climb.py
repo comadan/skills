@@ -15,7 +15,7 @@ import random
 import statistics
 from pathlib import Path
 
-from common import (LLM, Classifier, SpendLimit, Task, append_jsonl, digest, fill, joined, load_config, mean_score,
+from common import (LLM, Classifier, SpendLimit, Task, append_jsonl, cached_share, digest, fill, joined, load_config, mean_score,
                     priced, prompt_id, read_prompt, skill_version, template, write_prompt)
 from measure import Measurer, free_words, penalties
 
@@ -244,7 +244,10 @@ class Climb:
                 rows = self.classifier.run(prompt, self.task.examples(split), split)
             finally:
                 self.save_spent()
-            scores[key] = {"prompt": prompt_id(prompt), "score": mean_score(rows), "examples": len(rows), "names": []}
+            scores[key] = {"prompt": prompt_id(prompt), "score": mean_score(rows), "examples": len(rows),
+                           "input_from_cache": round(cached_share(rows), 2), "usd": sum(r["usd"] for r in rows), "names": []}
+            print(f"{name} on {split}: ${1000 * scores[key]['usd'] / len(rows):.3f} per 1,000 calls, "
+                  f"{scores[key]['input_from_cache']:.0%} of the input read from the cache", flush=True)
         if name not in scores[key]["names"]:
             scores[key]["names"].append(name)
         path.write_text(json.dumps(scores, indent=2))

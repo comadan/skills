@@ -31,6 +31,7 @@ Tune a prompt the way a model is trained: lower a cost on training data, penaliz
 Create a task folder:
 
 - `system.md` and `user.md`: the starting prompts, both tuned. Put `{{INPUT}}` in `user.md` where each example goes and, if useful, `{{LABELS}}` for the allowed answers. Ask for `evidence`, then `label`, because the classifier must answer with those two fields.
+- **Shared text first, variable text last.** In `user.md`, put everything that repeats before `{{INPUT}}`, and only a short closing instruction after it. The shared text is then cached when it is long enough (512 tokens for Haiku 5.5, system prompt included), which makes long prompts much cheaper. Do not pad a prompt to reach that. Lock this last part, so that the tuner does not move the input.
 - `train.jsonl`, `validation.jsonl`, `test.jsonl`: one `{"id", "input", "label"}` per line, with no example in two files. Split at random, with a similar mix of labels in each. Aim for a few hundred each, and more for test. With under about 100 each, tell the user that the results will be mostly noise and suggest labeling more first.
 - `task.json`: `labels`, the allowed answers, and `scorer` if exact match does not fit. The `Task` class in `common.py` lists the options.
 
@@ -61,6 +62,8 @@ Score the starting prompt first:
 python S/climb.py TASK RUN --config overrides.json --evaluate validation --prompt start
 ```
 
+This also prints the cost per 1,000 calls and how much of the input came from the cache. If that is 0%, the shared text is probably too short to cache, which is fine. Caching starts if the prompt grows past the minimum.
+
 If the score is already near its ceiling, stop: there is little to gain. Otherwise tune with the default weights:
 
 ```sh
@@ -90,4 +93,5 @@ To check a prompt without tuning it, run `python S/measure.py system.md user.md`
 - **Do not choose between settings by cost.** The penalties differ, so the costs do too. Choose the highest validation score.
 - **A large training gain with a flat validation score is overfitting.** Raise the penalties or add training examples. More steps make it worse.
 - **Check the labels before blaming the prompt.** If many failures look like labeling mistakes, tuning will memorize them.
+- **Do not compare scores across layouts.** Moving the input can change accuracy, so score the starting prompt again after a layout change.
 - **Keep the answer format in production.** The prompt was tuned with the evidence and label fields enforced.

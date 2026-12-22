@@ -7,7 +7,8 @@ import re
 import subprocess
 import tempfile
 import threading
-from concurrent.futures import ThreadPoolExecutor
+import time
+from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
 
 SKILL = Path(__file__).resolve().parent.parent
@@ -135,23 +136,32 @@ class LLM:
             client = anthropic.Anthropic(max_retries=8)
         self.client = client
 
-    def call(self, role, system, user, schema=None):
+    def call(self, role, system, user, schema=None, before=None):
+        """`before` is the start of the user message, when it repeats between calls. The API caches
+        it together with the system prompt, unless they are shorter than the model's minimum."""
         model = self.config["models"][role]
         if model["route"] == "claude_cli":
-            return self._cli(model, system, user, schema)
+            return self._cli(model, system, (before or "") + user, schema)
         if self.spent >= self.config["max_spend_usd"]:
             raise SpendLimit(f"Spent ${self.spent:.2f}, the limit is ${self.config['max_spend_usd']:.2f}")
         output = {"effort": model["effort"]}
         if schema:
             output["format"] = {"type": "json_schema", "schema": schema}
+        content, mark = user, {"cache_control": {"type": "ephemeral"}}
+        if before and before.strip():
+            content = [{"type": "text", "text": before, **mark}, {"type": "text", "text": user}]
+        elif before is not None:
+            system = [{"type": "text", "text": system, **mark}]
         message = self.client.messages.create(
             model=model["id"], max_tokens=model["max_tokens"], system=system,
-            messages=[{"role": "user", "content": user}],
+            messages=[{"role": "user", "content": content}],
             thinking={"type": "adaptive", "display": "summarized"}, output_config=output,
             timeout=max(120, model["max_tokens"] / 25))
         price = self.config["usd_per_million_tokens"][model["id"]]
-        tokens_in, tokens_out = message.usage.input_tokens, message.usage.output_tokens
-        cost = (tokens_in * price["input"] + tokens_out * price["output"]) / 1e6
+        usage, tokens_out = message.usage, message.usage.output_tokens
+        written, cached = usage.cache_creation_input_tokens or 0, usage.cache_read_input_tokens or 0
+        # The usual cache prices. Some models read for less, so this never counts too little.
+        cost = ((usage.input_tokens + 1.25 * written + 0.1 * cached) * price["input"] + tokens_out * price["output"]) / 1e6
         with self.lock:
             self.spent += cost
         text = "".join(b.text for b in message.content if b.type == "text")
@@ -165,7 +175,8 @@ class LLM:
             "data": data,
             "thinking": "\n".join(b.thinking for b in message.content if b.type == "thinking" and b.thinking),
             "stop_reason": message.stop_reason,
-            "tokens_in": tokens_in, "tokens_out": tokens_out, "usd": cost,
+            "tokens_in": usage.input_tokens + written + cached, "tokens_written": written, "tokens_cached": cached,
+            "tokens_out": tokens_out, "usd": cost,
         }
 
 
@@ -276,10 +287,12 @@ class Classifier:
             "type": "object", "additionalProperties": False, "required": ["evidence", "label"],
             "properties": {"evidence": {"type": "string"}, "label": answer}}
         self.labels = "\n".join(f"- {x}" for x in task.labels or [])
+        self.used = {}  # When each prompt was last run, to know if it is still cached.
 
     def _one(self, prompt, example):
+        before, after = (fill(x, LABELS=self.labels) for x in clean(prompt["user"]).split("{{INPUT}}"))
         reply = self.llm.call("classifier", fill(clean(prompt["system"]), LABELS=self.labels),
-                              fill(clean(prompt["user"]), LABELS=self.labels, INPUT=example["input"]), self.schema)
+                              example["input"] + after, self.schema, before)
         data = reply.pop("data") or {}
         prediction = data.get("label")
         return {"id": example["id"], "prompt": prompt_id(prompt), "label": example["label"],
@@ -288,11 +301,21 @@ class Classifier:
 
     def run(self, prompt, examples, split):
         """Finished calls are logged even if one fails, then the failure is raised."""
+        key = prompt_id(prompt)
         with ThreadPoolExecutor(self.llm.config["workers"]) as pool:
-            futures = [pool.submit(self._one, prompt, e) for e in examples]
-            done = [f for f in futures if f.exception() is None]
+            futures = [pool.submit(self._one, prompt, e) for e in examples[:1]]
+            if time.monotonic() - self.used.get(key, -1e9) > 240:  # The cache lasts 5 minutes.
+                wait(futures)  # This call fills the cache, so the parallel calls can read it.
+            futures += [pool.submit(self._one, prompt, e) for e in examples[1:]]
+        self.used[key] = time.monotonic()
+        done = [f for f in futures if f.exception() is None]
         append_jsonl(self.run_dir / f"calls-{split}.jsonl", [f.result() for f in done])
         return [f.result() for f in futures]
+
+
+def cached_share(rows):
+    """Share of the input tokens that were read from the cache."""
+    return sum(r["tokens_cached"] for r in rows) / max(1, sum(r["tokens_in"] for r in rows))
 
 
 def mean_score(rows):
