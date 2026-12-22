@@ -2,7 +2,9 @@
 
 This page is for people. Claude follows [SKILL.md](SKILL.md).
 
-A tool that keeps fixing a prompt's mistakes tends to make the prompt longer and full of special cases. This skill treats a prompt like a model being trained: every addition has a price, and the result is judged on examples the tuning never saw.
+A tool that keeps fixing a prompt's mistakes tends to make the prompt longer and full of special cases. This skill treats a prompt like a model being trained: every addition can have a price, and the result is judged on examples the tuning never saw.
+
+Penalties are not always worth it. They help when plain tuning overfits, and can hold a prompt back when it does not. So the skill tunes without them first.
 
 ## The machine learning analogy
 
@@ -52,7 +54,7 @@ flowchart TB
   validation -->|"settings with the best score"| test["Score on test data, once"]
 ```
 
-Without a search, the inner loop runs once with the default weights.
+Without a search, the inner loop runs once, first with every weight at 0, and again with the default weights if that run overfits.
 
 ## What a prompt costs
 

@@ -1,0 +1,23 @@
+# Settings
+
+Each setting goes in the overrides file, with the same structure as `config.json`.
+
+## Models
+
+- **Another model**: set its `id` and `effort` under `models`, and add its price to `usd_per_million_tokens`, which the budget relies on.
+- **Tuner on a Claude plan**: set the tuner's `route` to `claude_cli`. Its calls do not count toward the budget.
+
+## Penalties
+
+`weights` holds the price of each penalty. A weight of 0 turns it off. The perplexity penalty needs `torch` and `transformers`, and downloads GPT-2 Large.
+
+- **Free length** (`free_words`, recommended): words that cost nothing, so a short prompt can grow. Suggest a reasonable length for the task, or ask. The default is 200, or the starting length if that is longer. Set it to 0 to turn it off.
+- **Hard cap** (`max_words`, off by default): edits over this length are rejected, with or without penalties. Use it only for a real limit, such as a token budget.
+
+## Caching
+
+Scoring a prompt on validation or test prints how much of the input came from the cache. 0% usually means the repeated text is under the model's minimum (512 tokens for Haiku 5.5), which is fine.
+
+## Measure a prompt without tuning it
+
+Run `python S/measure.py system.md user.md`. It makes one paid judge call and loads GPT-2 unless you add `--no-judge` and `--no-perplexity`.

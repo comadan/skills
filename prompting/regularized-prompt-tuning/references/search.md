@@ -1,6 +1,6 @@
 # Search for penalty settings
 
-`search.py` tunes the same prompt under several random penalty settings and compares the results on validation data. Use it when the prompt matters enough to pay for many runs. Otherwise the default weights are a reasonable start.
+`search.py` tunes the same prompt under several random penalty settings and compares the results on validation data. Use it when plain tuning overfits and the prompt matters enough to pay for many runs. For a single run, start with the default weights.
 
 ## How it works
 
@@ -9,7 +9,7 @@
 3. Continue the `keep` trials with the best validation scores to `max_steps`. If `keep` is at least `trials`, every trial runs in full.
 4. Pick the winner: the finalist with the highest validation score.
 
-**Selection uses the real score, never the cost.** The penalties only steer each trial's tuning. Trials are compared on the plain validation score, and length only breaks an exact tie.
+The penalties only steer each trial's tuning. Trials are compared on the validation score alone, and length only breaks an exact tie.
 
 ## Run it
 
@@ -32,4 +32,5 @@ The first command shows the settings and the spending limit without tuning. Show
 `results.json` names the winner and lists every trial. Each entry has its scores and word count. Score only the winner on test, with `climb.py --evaluate test` on its folder.
 
 - **Look for a pattern, not a champion.** With few trials, the gaps between them may be noise. A penalty matters if the trials that share it do better together.
+- **Compare the winner with plain tuning.** If plain tuning scores higher on validation, use its prompt.
 - **More tries find better scores by luck.** To claim that the penalties helped, give tuning without penalties the same number of tries: run `climb.py` with all weights at 0 and a different `--seed` each time.
