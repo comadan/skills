@@ -21,6 +21,7 @@
   "max_steps": 15,
   "max_rejections_in_a_row": 5,
   "confirm_wins": true,
+  "judge_passes": 5,
   "block_size": 100,
   "failures_shown": 12,
   "successes_shown": 4,

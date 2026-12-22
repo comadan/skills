@@ -12,6 +12,7 @@ Each setting goes in the overrides file, with the same structure as `config.json
 `weights` holds the price of each penalty. A weight of 0 turns it off. The perplexity penalty needs `torch` and `transformers`, and downloads GPT-2 Large.
 
 - **Free length** (`free_words`, recommended): words that cost nothing, so a short prompt can grow. Suggest a reasonable length for the task, or ask. The default is 200, or the starting length if that is longer. Set it to 0 to turn it off.
+- **Judge passes** (`judge_passes`, 5 by default): the judge's counts vary, so it reads each prompt this many times, and the pass with the median price is used. Keep it odd. Fewer passes cost less but make the instruction prices noisier.
 - **Hard cap** (`max_words`, off by default): edits over this length are rejected, with or without penalties. Use it only for a real limit, such as a token budget.
 
 ## Caching
@@ -20,4 +21,4 @@ Scoring a prompt on validation or test prints how much of the input came from th
 
 ## Measure a prompt without tuning it
 
-Run `python S/measure.py system.md user.md`. It makes one paid judge call and loads GPT-2 unless you add `--no-judge` and `--no-perplexity`.
+Run `python S/measure.py system.md user.md`. It makes five paid judge calls and loads GPT-2 unless you add `--no-judge` and `--no-perplexity`.

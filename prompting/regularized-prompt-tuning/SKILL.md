@@ -44,7 +44,7 @@ Install `anthropic`. The API needs `ANTHROPIC_API_KEY` or an `ant auth login` si
 Put changes to `config.json` in a separate overrides file. Settle these with the user before the run:
 
 - **Classifier**: the model and effort that will run the prompt in real use.
-- **Budget** (`max_spend_usd`): a limit per run, or per trial in a search. Tell the user the estimated cost. A step scores the training set about 1.5 times and makes one tuner call, plus a judge call when instructions are priced. Each run also scores validation twice.
+- **Budget** (`max_spend_usd`): a limit per run, or per trial in a search. Tell the user the estimated cost. A step scores the training set about 1.5 times and makes one tuner call, plus five judge calls when instructions are priced. Each run also scores validation twice.
 
 Read [references/settings.md](references/settings.md) to use another model, run the tuner on a Claude plan, cap the length, or add penalties.
 
