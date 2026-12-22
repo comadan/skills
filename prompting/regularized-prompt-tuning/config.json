@@ -13,7 +13,8 @@
     "perplexity": 2.0,
     "conceptual": 0.0,
     "specific": 0.25,
-    "one_off": 1.0
+    "one_off": 1.0,
+    "inconsistency": 0.0
   },
   "free_words": null,
   "max_words": null,
@@ -22,6 +23,7 @@
   "max_rejections_in_a_row": 5,
   "confirm_wins": true,
   "judge_passes": 5,
+  "consistency_passes": 3,
   "block_size": 100,
   "failures_shown": 12,
   "successes_shown": 4,
@@ -40,7 +42,8 @@
       "perplexity": [0.5, 10],
       "conceptual": [0.05, 0.5],
       "specific": [0.05, 1],
-      "one_off": [0.25, 4]
+      "one_off": [0.25, 4],
+      "inconsistency": null
     }
   }
 }

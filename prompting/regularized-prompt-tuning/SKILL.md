@@ -46,7 +46,7 @@ Put changes to `config.json` in a separate overrides file. Settle these with the
 - **Classifier**: the model and effort that will run the prompt in real use.
 - **Budget** (`max_spend_usd`): a limit per run, or per trial in a search. Tell the user the estimated cost. A step scores the training set about 1.5 times and makes one tuner call, plus five judge calls when instructions are priced. Each run also scores validation twice.
 
-Read [references/settings.md](references/settings.md) to use another model, run the tuner on a Claude plan, cap the length, or add penalties.
+Read [references/settings.md](references/settings.md) to use another model, run the tuner on a Claude plan, cap the length, reward answers that stay the same between runs, or add penalties.
 
 ### 3. Tune without penalties
 

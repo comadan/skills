@@ -68,6 +68,7 @@ The cost is in accuracy points, and a lower cost is better.
 | Specific instruction | 0.25 points each |
 | One-off special case | 1 point each |
 | Conceptual instruction | Free |
+| Answers that change between runs | Free, unless you set a price |
 
 The judge's counts vary a little from one reading to the next. So it reads each prompt five times, and the reading with the median price counts.
 
