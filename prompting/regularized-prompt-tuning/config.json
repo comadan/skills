@@ -27,6 +27,7 @@
   "block_size": 100,
   "failures_shown": 12,
   "successes_shown": 4,
+  "rejections_shown": 15,
   "workers": 16,
   "max_spend_usd": 5.0,
   "advice": "",
