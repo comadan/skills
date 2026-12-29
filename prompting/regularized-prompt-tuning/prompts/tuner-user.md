@@ -22,4 +22,4 @@
 {{REJECTED}}
 </rejected_edits>
 
-Make one edit. Do not repeat a rejected edit. Return the pattern, the change and both complete prompts, with every slot and locked section kept.
+Make one edit. Do not repeat an edit that was rejected on the current prompts. Retry one from an earlier version only if a later change gives it a better chance. Return the pattern, the change and both complete prompts, with every slot and locked section kept.

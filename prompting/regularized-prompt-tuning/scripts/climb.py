@@ -71,6 +71,17 @@ def show_confusions(rows, labeled):
     return f"All {sum(wrong.values())} failures by type, most common first:\n" + "\n".join(lines) + "\n\nA random sample of them:\n\n"
 
 
+def show_rejections(rejections):
+    """Rejected edits, oldest first, split by whether they were tried on the current prompts."""
+    parts = []
+    for title, earlier in (("Tried on earlier versions of the prompts, before the last accepted edit:", True),
+                           ("Tried on the current prompts:", False)):
+        lines = [f"- {r['change']} ({r['result']})" for r in rejections if r["earlier"] == earlier]
+        if lines:
+            parts.append("\n".join([title, *lines]))
+    return "\n\n".join(parts) or "None"
+
+
 def answers(row):
     """The answers from every pass so far."""
     return row.get("answers") or [row["prediction"]]
@@ -176,14 +187,13 @@ class Climb:
         right = [p for p in pairs if p[0]["score"] == 1]
         wrong = pick.sample(wrong, min(len(wrong), self.config["failures_shown"]))
         right = pick.sample(right, min(len(right), self.config["successes_shown"]))
-        rejected = [f"- {r['change']} ({r['result']})" for r in self.state["recent_rejections"]]
         advice = self.config["advice"]
         reply = self.llm.call(
             "tuner", fill(template("tuner-system"), ADVICE=f"\n## Advice\n\n{advice}" if advice else "").strip(),
             fill(template("tuner-user"), SYSTEM=current["prompt"]["system"], USER=current["prompt"]["user"], COST=show_cost(current, self.state["start"], self.config),
                  FAILURES=show_confusions(current["rows"], self.task.labels) + "\n\n".join(show_example(*p, repeats=bool(self.price)) for p in wrong) or "None",
                  SUCCESSES="\n\n".join(show_example(*p, with_evidence=False) for p in right) or "None",
-                 REJECTED="\n".join(rejected) or "None"), EDIT_SCHEMA)
+                 REJECTED=show_rejections(self.state["recent_rejections"])), EDIT_SCHEMA)
         append_jsonl(self.dir / "edits.jsonl", [{"step": step, "failures_shown": [p[1]["id"] for p in wrong], **reply}])
         return reply["data"]
 
@@ -231,9 +241,12 @@ class Climb:
             old = 100 * (1 - mean_score(current["rows"][:len(result["rows"])])) + sum(current["penalties"].values())
             outcome = f"Cost went from {old:.2f} to {result['cost']:.2f}."
         if kept:
-            state["current"], state["recent_rejections"] = result, []
+            state["current"] = result
+            for rejection in state["recent_rejections"]:
+                rejection["earlier"] = True
         elif edit:
-            state["recent_rejections"] = (state["recent_rejections"] + [{"change": edit["change"], "result": outcome}])[-5:]
+            state["recent_rejections"].append({"change": edit["change"], "result": outcome, "earlier": False})
+            del state["recent_rejections"][:max(0, len(state["recent_rejections"]) - self.config["rejections_shown"])]
         state["rejected_in_a_row"] = 0 if kept else state["rejected_in_a_row"] + 1
         state["step"] = number
         self.save()
