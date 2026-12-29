@@ -20,8 +20,8 @@ Each setting goes in the overrides file, with the same structure as `config.json
 
 The first three are experimental and off by default. They have not yet been shown to raise held-out scores.
 
-- **What rejected edits changed** (`effects_shown`, try 3): each remembered edit lists how many answers it fixed and broke, with up to this many examples of each. It adds no calls.
-- **Several edits per step** (`edits_per_step`, try 4): the tuner proposes several edits, each is scored on one block of the training set (`block_size`), and only the best goes on to the rest. More tries also give lucky edits more chances, so watch the validation score. With long prompts, raise the tuner's `max_tokens`, because one answer holds every version.
+- **What rejected edits changed** (`effects_shown`, try 3): each remembered edit lists the points it moved, by accuracy and by penalty, and how many answers it fixed and broke, with up to this many examples of each. It adds no calls.
+- **Several edits per step** (`edits_per_step`, try 4): the tuner proposes several edits, each is scored on one block of the training set (`block_size`), and only the best is then scored afresh on all of it. More tries also give lucky edits more chances, so watch the validation score. With long prompts, raise the tuner's `max_tokens`, because one answer holds every version.
 - **Diagnosis** (`failures_diagnosed`, try 50): before proposing, the tuner sorts a sample of this many failures by cause, with each type of mistake in proportion. It adds one tuner call each time the prompts change.
 - **Limit on examples** (`max_example_tokens`, 20,000 by default): about how many tokens of examples one tuner call may hold. With long inputs, fewer examples are shown.
 

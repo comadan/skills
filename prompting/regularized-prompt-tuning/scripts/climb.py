@@ -127,8 +127,10 @@ def show_themes(diagnosis, pairs, size, pick, room, repeats=False):
 
 
 def show_effects(effects, labeled):
-    """How many answers a rejected edit changed, and of which types."""
-    lines = [f"  Fixed {len(effects['fixed'])} and broke {len(effects['broke'])} of the {effects['scored']} answers checked."]
+    """Which part of the cost a rejected edit moved, and how many answers it changed, of which types."""
+    moved = [f"{k.replace('_', '-')} {a:.2f} to {b:.2f}" for k, (a, b) in effects["points"].items() if abs(a - b) >= 0.005]
+    lines = [f"  Points: {', '.join(moved) or 'no change'}.",
+             f"  Fixed {len(effects['fixed'])} and broke {len(effects['broke'])} of the {effects['scored']} answers checked."]
     if labeled:
         for title, kind, key in (("removed", "fixed", "was"), ("added", "broke", "now")):
             types = count_types([(c["label"], c[key]) for c in effects[kind]], 3)
@@ -197,13 +199,17 @@ def counterparts(result, current):
 
 
 def changed_answers(result, current, score):
-    """The answers an edit fixed and broke. Where a prompt ran several times, every run must be better
+    """The points an edit moved, and the answers it fixed and broke. Where a prompt ran several times, every run must be better
     (or worse) than every run of the other prompt, so that answers which vary anyway are left out."""
     def span(row):
         scores = [0.0 if a is None else score(a, row["label"]) for a in answers(row)]
         return min(scores), max(scores)
-    changed = {"scored": len(result["rows"]), "fixed": [], "broke": []}
-    for new, old in zip(result["rows"], counterparts(result, current)):
+    before = counterparts(result, current)
+    parts = [{"wrong answers": 100 * (1 - mean_score(rows)), **prices}
+             for rows, prices in ((before, current["penalties"]), (result["rows"], result["penalties"]))]
+    changed = {"scored": len(result["rows"]), "fixed": [], "broke": [],
+               "points": {k: [parts[0][k], parts[1][k]] for k in parts[0] if k in parts[1]}}
+    for new, old in zip(result["rows"], before):
         (new_low, new_high), (old_low, old_high) = span(new), span(old)
         if new_low > old_high or new_high < old_low:
             changed["fixed" if new_low > old_high else "broke"].append(
@@ -377,12 +383,11 @@ class Climb:
         rows = self.classifier.run(prompt, [train[i] for i in indexes], "train")
         return {**self.scored(prompt, rows, self.measure_roughly(joined(prompt, priced))), "indexes": indexes}
 
-    def try_prompt(self, prompt, train, order, rows=()):
-        """Score in blocks, after any rows already scored. Stops early when the prompt is clearly worse
-        than the current one."""
+    def try_prompt(self, prompt, train, order):
+        """Score in blocks. Stops early when the prompt is clearly worse than the current one."""
         measured, current = self.measure(joined(prompt, priced)), self.state["current"]
         extra = sum(penalties(measured, self.state["start"], self.config).values()) - sum(current["penalties"].values())
-        rows, size, compared = list(rows), self.config["block_size"], [current["rows"][i] for i in order]
+        rows, size, compared = [], self.config["block_size"], [current["rows"][i] for i in order]
         while len(rows) < len(train):
             if rows and clearly_worse(rows, compared, extra):
                 return {**self.scored(prompt, rows, measured), "indexes": order[:len(rows)]}
@@ -406,7 +411,6 @@ class Climb:
             append_jsonl(self.dir / "steps.jsonl", [{"step": number, "decision": "unusable", "problem": problem, "usd": self.llm.spent}])
             if edit:
                 rejections.append(self.rejection(edit["change"], f"Not scored: {problem}."))
-        rows = ()
         if len(usable) > 1:
             # Start at another place each step, so that the choice is not always made on the same examples.
             start = random.Random(f"order-{self.seed}-{number}").randrange(len(train))
@@ -416,9 +420,10 @@ class Climb:
                 self.log(number, "not chosen", result, pattern=edit["pattern"], change=edit["change"])
                 rejections.append(self.rejection(
                     edit["change"], f"On {len(result['rows'])} examples, the c{self.cost_change(result)}. Another edit did better.", result))
-            usable, rows = [(trials[0][0], trials[0][1]["prompt"])], trials[0][1]["rows"]
+            # The winner is scored afresh, because the pass that made it win was probably a lucky one.
+            usable = [(trials[0][0], trials[0][1]["prompt"])]
         for edit, prompt in usable:
-            result, current = self.try_prompt(prompt, train, order, rows), state["current"]
+            result, current = self.try_prompt(prompt, train, order), state["current"]
 
             def better():
                 return len(result["rows"]) == len(train) and result["cost"] < current["cost"] - 1e-9
