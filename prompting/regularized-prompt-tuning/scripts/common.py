@@ -77,6 +77,10 @@ def joined(prompt, view=clean):
     return f"{view(prompt['system'])}\n\n{view(prompt['user'])}".strip()
 
 
+def total_words(prompt):
+    return len(joined(prompt).split())
+
+
 def prompt_id(prompt):
     return digest(clean(prompt["system"]), clean(prompt["user"]))
 
@@ -316,6 +320,11 @@ class Classifier:
 def cached_share(rows):
     """Share of the input tokens that were read from the cache."""
     return sum(r["tokens_cached"] for r in rows) / max(1, sum(r["tokens_in"] for r in rows))
+
+
+def answers(row):
+    """The answers to one example from every pass so far."""
+    return row.get("answers") or [row["prediction"]]
 
 
 def mean_score(rows):

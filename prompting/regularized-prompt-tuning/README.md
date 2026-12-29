@@ -41,9 +41,10 @@ Three LLM roles do the work, shown with rounded corners. Scripts do everything e
 flowchart TB
   draw["Draw penalty weights and a free length"] --> tuner
   subgraph inner["Inner loop: tune the prompt on training data"]
-    tuner(["Tuner: reads failures, proposes one edit"]) --> check["Check: slots and locked sections unchanged, under the hard cap"]
-    check --> classifier(["Classifier: runs the prompt"])
-    check --> judge(["Judge, five times: lists and types each instruction"])
+    tuner(["Tuner: sorts the failures by cause, proposes several edits"]) --> check["Check: slots and locked sections unchanged, under the hard cap"]
+    check --> first["Try each edit on 100 examples, and take the best"]
+    first --> classifier(["Classifier: runs the prompt on all the examples"])
+    first --> judge(["Judge, five times: lists and types each instruction"])
     classifier --> cost["Cost: errors plus penalties"]
     judge --> cost
     cost --> keep{"Lower cost, and still lower after a second scoring?"}
@@ -53,6 +54,8 @@ flowchart TB
   validation -->|"next settings"| draw
   validation -->|"settings with the best score"| test["Score on test data, once"]
 ```
+
+The tuner also sees the edits rejected in the last 15 steps, with the answers each one fixed and broke, so that it can repair a good idea instead of repeating a bad one.
 
 Without a search, the inner loop runs once, first with every weight at 0, and again with the default weights if that run overfits.
 
