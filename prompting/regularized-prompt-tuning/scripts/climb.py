@@ -8,7 +8,6 @@ validation. It never opens the test file, which only --evaluate reads. Running t
 same command again resumes an unfinished run.
 """
 import argparse
-import collections
 import itertools
 import json
 import math
@@ -16,75 +15,10 @@ import random
 import statistics
 from pathlib import Path
 
-from common import (LLM, Classifier, SpendLimit, Task, append_jsonl, cached_share, digest, fill, joined, load_config, mean_score,
-                    priced, prompt_id, read_prompt, skill_version, template, write_prompt)
-from measure import Measurer, free_words, penalties
-
-EDIT_SCHEMA = {
-    "type": "object", "additionalProperties": False, "required": ["pattern", "change", "system_prompt", "user_prompt"],
-    "properties": {k: {"type": "string"} for k in ("pattern", "change", "system_prompt", "user_prompt")}}
-PRICES = {
-    "length": "{:g} points per 300 words over the free length", "perplexity": "{:g} points per unit of added surprise (unnatural wording)",
-    "conceptual": "{:g} points per conceptual instruction", "specific": "{:g} points per specific instruction",
-    "one_off": "{:g} points per one-off special case",
-    "inconsistency": "{:g} points per 1% chance that two runs on the same input give different answers"}
-
-
-def show_example(row, example, with_evidence=True, repeats=False):
-    lines = [f"<input>{example['input']}</input>", f"Correct answer: {row['label']}",
-             f"Model's answer: {row['prediction'] if row['prediction'] is not None else 'none'}"]
-    if with_evidence:
-        lines.append(f"Evidence the model gave: {row['evidence'] or 'none'}")
-    if repeats and len(set(answers(row))) > 1:
-        lines.append(f"The answer changes between runs: {', '.join(str(a) for a in answers(row))}")
-    return "\n".join(lines)
-
-
-def total_words(prompt):
-    return len(joined(prompt).split())
-
-
-def show_cost(state, start, config):
-    weights = config["weights"]
-    lines = [f"Wrong answers: {100 - 100 * state['score']:.1f} points"]
-    lines += [f"{kind.replace('_', '-').capitalize()}: {value:.2f} points, priced at {PRICES[kind].format(weights[kind])}"
-              for kind, value in state["penalties"].items()]
-    lines.append(f"Total: {state['cost']:.2f} points")
-    if weights["length"]:
-        lines.append(f"Length of both prompts, without locked sections: {state['measured']['words']} words. "
-                     f"The first {free_words(config, start)} words are free.")
-    if config["max_words"]:
-        lines.append(f"Hard limit: {config['max_words']} words, locked sections included. "
-                     f"The prompts now have {total_words(state['prompt'])}.")
-    priced = [f"- {i['type']}: {i['quote']}" for i in state["measured"].get("instructions", []) if weights[i["type"]]]
-    if priced:
-        lines += ["Instructions that cost points:", *priced]
-    return "\n".join(lines)
-
-
-def show_confusions(rows, labeled):
-    """How often each correct answer was mistaken for another, so the tuner sees more than a sample."""
-    wrong = collections.Counter((r["label"], r["prediction"]) for r in rows if r["score"] < 1)
-    if not labeled or not wrong:
-        return ""
-    lines = [f"- {n} times: correct answer {label}, model's answer {got or 'none'}" for (label, got), n in wrong.most_common(10)]
-    return f"All {sum(wrong.values())} failures by type, most common first:\n" + "\n".join(lines) + "\n\nA random sample of them:\n\n"
-
-
-def show_rejections(rejections):
-    """Rejected edits, oldest first, split by whether they were tried on the current prompts."""
-    parts = []
-    for title, earlier in (("Tried on earlier versions of the prompts, before the last accepted edit:", True),
-                           ("Tried on the current prompts:", False)):
-        lines = [f"- {r['change']} ({r['result']})" for r in rejections if r["earlier"] == earlier]
-        if lines:
-            parts.append("\n".join([title, *lines]))
-    return "\n\n".join(parts) or "None"
-
-
-def answers(row):
-    """The answers from every pass so far."""
-    return row.get("answers") or [row["prediction"]]
+from common import (LLM, Classifier, SpendLimit, Task, answers, append_jsonl, cached_share, digest, joined, load_config, mean_score,
+                    priced, prompt_id, read_prompt, skill_version, total_words, write_prompt)
+from measure import Measurer, penalties
+from tuner import Tuner, what_changed
 
 
 def inconsistency(rows, score):
@@ -137,6 +71,9 @@ class Climb:
         self.llm = LLM(config, client, spent=json.loads(self.spent_path.read_text()) if self.spent_path.exists() else 0.0)
         self.classifier = Classifier(self.llm, task, self.dir)
         self.measure = Measurer(config, self.llm, self.dir / "measurements")
+        # One judge reading is enough to choose between edits. The chosen edit is then measured in full.
+        self.measure_roughly = Measurer({**config, "judge_passes": 1}, self.llm, self.dir / "measurements")
+        self.tuner = Tuner(self.llm, task, config, self.dir, seed)
         self.price = config["weights"].get("inconsistency", 0)
         self.repeats = max(2, config["consistency_passes"]) if self.price else 1
 
@@ -164,7 +101,7 @@ class Climb:
             raise SystemExit(f"The starting prompts have {total_words(prompt)} words, over the max_words limit of {limit}.")
         measured = self.measure(joined(prompt, priced))
         current = self.scored(prompt, self.classifier.run(prompt, train, "train"), measured)
-        self.state = {"step": 0, "rejected_in_a_row": 0, "recent_rejections": [], "start": measured,
+        self.state = {"step": 0, "rejected_in_a_row": 0, "rejections": [], "diagnosis": None, "start": measured,
                       "current": current, "finished": False, "usd": 0.0}
         while current["passes"] < self.repeats:
             current = self.rescored(current, train)
@@ -180,22 +117,24 @@ class Climb:
             "measured": {k: v for k, v in result["measured"].items() if k != "instructions"},
             "usd": self.llm.spent, **extra}])
 
-    def propose(self, train, step):
-        current, pick = self.state["current"], random.Random(f"{self.seed}-{step}")
-        pairs = list(zip(current["rows"], train))
-        wrong = [p for p in pairs if p[0]["score"] < 1]
-        right = [p for p in pairs if p[0]["score"] == 1]
-        wrong = pick.sample(wrong, min(len(wrong), self.config["failures_shown"]))
-        right = pick.sample(right, min(len(right), self.config["successes_shown"]))
-        advice = self.config["advice"]
-        reply = self.llm.call(
-            "tuner", fill(template("tuner-system"), ADVICE=f"\n## Advice\n\n{advice}" if advice else "").strip(),
-            fill(template("tuner-user"), SYSTEM=current["prompt"]["system"], USER=current["prompt"]["user"], COST=show_cost(current, self.state["start"], self.config),
-                 FAILURES=show_confusions(current["rows"], self.task.labels) + "\n\n".join(show_example(*p, repeats=bool(self.price)) for p in wrong) or "None",
-                 SUCCESSES="\n\n".join(show_example(*p, with_evidence=False) for p in right) or "None",
-                 REJECTED=show_rejections(self.state["recent_rejections"])), EDIT_SCHEMA)
-        append_jsonl(self.dir / "edits.jsonl", [{"step": step, "failures_shown": [p[1]["id"] for p in wrong], **reply}])
-        return reply["data"]
+    def problem(self, prompt, others):
+        """Why an edited prompt can't be scored, or None."""
+        limit = self.config["max_words"]
+        if prompt == self.state["current"]["prompt"]:
+            return "nothing changed"
+        if prompt in others:
+            return "it is the same as another edit"
+        if limit and total_words(prompt) > limit:
+            return f"it has {total_words(prompt)} words, over the hard limit of {limit}"
+        return self.task.problem(prompt)
+
+    def compare(self, edits, train, step):
+        """Score each edit on the same random block of examples. Returns the block, and the edits with
+        their results, best first."""
+        block = random.Random(f"block-{self.seed}-{step}").sample(range(len(train)), min(len(train), self.config["block_size"]))
+        results = [(edit, self.scored(prompt, self.classifier.run(prompt, [train[i] for i in block], "train"),
+                                      self.measure_roughly(joined(prompt, priced)))) for edit, prompt in edits]
+        return block, sorted(results, key=lambda r: r[1]["cost"])
 
     def try_prompt(self, prompt, train):
         """Score in blocks. Stops early when the prompt is clearly worse than the current one."""
@@ -215,17 +154,35 @@ class Climb:
 
     def step(self, train):
         state, number = self.state, self.state["step"] + 1
-        current, edit = state["current"], self.propose(train, number)
-        prompt = {part: (edit or {}).get(f"{part}_prompt", "").strip() for part in ("system", "user")}
-        limit = self.config["max_words"]
-        problem = "no usable answer" if not edit else "nothing changed" if prompt == current["prompt"] else self.task.problem(prompt)
-        if not problem and limit and total_words(prompt) > limit:
-            problem = f"it has {total_words(prompt)} words, over the hard limit of {limit}"
-        kept, outcome = False, f"Not scored: {problem}."
-        if problem:
+        usable, rejected, kept = [], [], False
+
+        def reject(edit, result, examples=()):
+            rejected.append({"step": number, "earlier": False, "change": edit["change"], "result": result, "examples": examples})
+
+        def unusable(problem):
             append_jsonl(self.dir / "steps.jsonl", [{"step": number, "decision": "unusable", "problem": problem, "usd": self.llm.spent}])
-        else:
-            result = self.try_prompt(prompt, train)
+
+        edits = self.tuner.propose(state, train, number)
+        if not edits:
+            unusable("no usable answer")
+        for edit in edits:
+            prompt = {part: edit[f"{part}_prompt"].strip() for part in ("system", "user")}
+            problem = self.problem(prompt, [p for _, p in usable])
+            if problem:
+                unusable(problem)
+                reject(edit, f"Not scored: {problem}.")
+            else:
+                usable.append((edit, prompt))
+        if len(usable) > 1:
+            block, ((best, result), *others) = self.compare(usable, train, number)
+            for edit, other in others:
+                self.log(number, "not chosen", other, pattern=edit["pattern"], change=edit["change"])
+                summary, _ = what_changed(other, state["current"], train, block, self.task, 0)
+                reject(edit, f"{summary} Another edit did better.")
+            # The winner is scored afresh, because the scoring that made it win was probably a lucky one.
+            usable = [(best, result["prompt"])]
+        for edit, prompt in usable:
+            result, current = self.try_prompt(prompt, train), state["current"]
 
             def better():
                 return len(result["rows"]) == len(train) and result["cost"] < current["cost"] - 1e-9
@@ -237,16 +194,12 @@ class Climb:
             kept = better()
             self.log(number, "kept" if kept else "rejected", result, pattern=edit["pattern"], change=edit["change"],
                      passes=result["passes"], against=current["cost"])
-            # A prompt stopped early is compared on the examples it was scored on.
-            old = 100 * (1 - mean_score(current["rows"][:len(result["rows"])])) + sum(current["penalties"].values())
-            outcome = f"Cost went from {old:.2f} to {result['cost']:.2f}."
-        if kept:
-            state["current"] = result
-            for rejection in state["recent_rejections"]:
-                rejection["earlier"] = True
-        elif edit:
-            state["recent_rejections"].append({"change": edit["change"], "result": outcome, "earlier": False})
-            del state["recent_rejections"][:max(0, len(state["recent_rejections"]) - self.config["rejections_shown"])]
+            if kept:
+                state["current"], state["diagnosis"] = result, None
+            else:
+                reject(edit, *what_changed(result, current, train, range(len(result["rows"])), self.task, self.config["changes_shown"]))
+        remembered = [r for r in state["rejections"] + rejected if r["step"] > number - self.config["steps_remembered"]]
+        state["rejections"] = [{**r, "earlier": r["earlier"] or kept} for r in remembered]
         state["rejected_in_a_row"] = 0 if kept else state["rejected_in_a_row"] + 1
         state["step"] = number
         self.save()

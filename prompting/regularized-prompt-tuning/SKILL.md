@@ -16,7 +16,7 @@ Tune a prompt the way a model is trained: lower a cost on training data, and jud
 
 **The cost is in accuracy points.** Each percentage point of wrong answers costs 1, and penalties are added on top. A weight is a price: at 5 points per 300 words, 300 more words must earn 5 points of accuracy to stay.
 
-**Three models, three roles.** The classifier runs the prompt being tuned. The tuner proposes one edit at a time. The judge counts instructions by type: conceptual, specific and one-off. Code computes the cost and decides what to keep.
+**Three models, three roles.** The classifier runs the prompt being tuned. The tuner sorts the mistakes by cause and proposes several edits per step, and at most one is kept. The judge counts instructions by type: conceptual, specific and one-off. Code computes the cost and decides what to keep.
 
 **Each data split has one job.** The tuner learns from training failures. Choose between runs and settings by validation score, never by cost, because costs with different penalties are not comparable. Score only the final prompt on test. If test scores influence a choice, new test examples are needed.
 
@@ -44,7 +44,7 @@ Install `anthropic`. The API needs `ANTHROPIC_API_KEY` or an `ant auth login` si
 Put changes to `config.json` in a separate overrides file. Settle these with the user before the run:
 
 - **Classifier**: the model and effort that will run the prompt in real use.
-- **Budget** (`max_spend_usd`): a limit per run, or per trial in a search. Tell the user the estimated cost. A step scores the training set about 1.5 times and makes one tuner call, plus five judge calls when instructions are priced. Each run also scores validation twice.
+- **Budget** (`max_spend_usd`): a limit per run, or per trial in a search. Tell the user the estimated cost. A step scores the training set about 1.5 times, plus 100 examples for each of four edits. It makes one or two tuner calls, and nine judge calls when instructions are priced. Each run also scores validation twice.
 
 Read [references/settings.md](references/settings.md) to use another model, run the tuner on a Claude plan, cap the length, reward answers that stay the same between runs, or add penalties.
 
