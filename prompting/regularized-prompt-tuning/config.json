@@ -21,7 +21,7 @@
   "perplexity_model": "openai-community/gpt2-large",
   "max_steps": 15,
   "max_rejections_in_a_row": null,
-  "patience": 3,
+  "patience": 5,
   "confirm_wins": true,
   "judge_passes": 5,
   "consistency_passes": 3,

@@ -26,7 +26,7 @@ Each setting goes in the overrides file, with the same structure as `config.json
 ## When a run stops
 
 - **Step limit** (`max_steps`, 15 by default).
-- **No gain on validation** (`patience`, 3 by default): this many kept edits in a row bring no new best validation score. Set it to 0 to turn this off.
+- **No gain on validation** (`patience`, 5 by default): this many kept edits in a row bring no new best validation score. Set it to 0 to turn this off.
 - **No edit kept** (`max_rejections_in_a_row`, off by default): this many steps in a row keep nothing. It saves money, but a useful edit often comes after a long losing streak.
 
 ## Caching
