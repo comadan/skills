@@ -12,7 +12,8 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from common import LLM, digest, fill, load_config, priced, template
+from common import digest, fill, load_config, priced, template
+from llm import LLM
 
 TYPES = ("conceptual", "specific", "one_off")
 OPENING = "The following text is a set of instructions.\n\n"

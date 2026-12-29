@@ -56,14 +56,10 @@ Score the starting prompt first. If it is already near its ceiling, stop: there 
 python S/climb.py TASK RUN --config overrides.json --evaluate validation --prompt start
 ```
 
-Then set every weight to 0 in the overrides and tune:
-
-```json
-{"weights": {"length": 0, "perplexity": 0, "conceptual": 0, "specific": 0, "one_off": 0}}
-```
+Then tune for accuracy alone:
 
 ```sh
-python S/climb.py TASK RUN --config overrides.json
+python S/climb.py TASK RUN --config overrides.json --no-penalties
 ```
 
 The same command resumes a stopped run. `steps.jsonl` records every edit and its cost, `edits.jsonl` the tuner's reasons, and `best-system.md` and `best-user.md` the result.
@@ -72,7 +68,7 @@ The same command resumes a stopped run. `steps.jsonl` records every edit and its
 
 Compare the starting and best prompts. Add penalties if training improved much more than validation, or if the prompt grew longer than the user can accept. Otherwise go to step 5.
 
-Remove `weights` from the overrides to get the default prices, and tune again in a new run folder. If the prompt matters enough to pay for many runs, search for better weights with [references/search.md](references/search.md). Keep the penalized prompt only if its validation score holds up against plain tuning, or if the user prefers a shorter prompt at a small loss.
+Tune again in a new run folder without `--no-penalties`, which uses the default prices. If the prompt matters enough to pay for many runs, search for better weights with [references/search.md](references/search.md). Keep the penalized prompt only if its validation score holds up against plain tuning, or if the user prefers a shorter prompt at a small loss.
 
 ### 5. Test and report
 

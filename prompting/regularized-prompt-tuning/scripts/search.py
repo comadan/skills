@@ -13,8 +13,9 @@ import traceback
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from climb import Climb, total_words
-from common import SpendLimit, Task, joined, load_config, priced
+from climb import Climb
+from common import Task, joined, load_config, priced, total_words
+from llm import SpendLimit
 
 
 def draw(search, seed, start_words, free_words=None):
@@ -54,9 +55,9 @@ def result(climb):
             "words": total_words(current["prompt"]), "usd": climb.llm.spent}
 
 
-def best_score(results):
-    """The trial with the highest validation score, without penalties. Length only breaks a tie."""
-    return max(results, key=lambda r: (r["validation"], -r["words"]))
+def rank(result):
+    """Sorts by validation score, without penalties, best first. Length only breaks a tie."""
+    return -result["validation"], result["words"]
 
 
 def show(results, winner=None):
@@ -119,10 +120,10 @@ class Search:
             early = json.loads(path.read_text())
             print(f"After {first} steps:")
             show(early)
-            early.sort(key=lambda r: (-r["validation"], r["words"]))
+            early.sort(key=rank)
             names, early = [r["trial"] for r in early[:keep]], early[keep:]
         final = self.round(names, last)
-        winner = best_score(final)
+        winner = min(final, key=rank)
         print("Finalists:")
         show(final, winner)
         (self.dir / "results.json").write_text(json.dumps({"winner": winner["trial"], "trials": final + early}, indent=2))
