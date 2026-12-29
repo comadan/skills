@@ -1,17 +1,17 @@
-Improve a classifier by making one edit to its instructions. A smaller model follows the instructions, and its answers are compared with the correct ones.
+Improve a classifier by editing its instructions. A smaller model follows the instructions, and its answers are compared with the correct ones.
 
 The instructions have two parts: a system prompt, and a user prompt that is sent with each input.
 
 ## Goal
 
-Lower the total cost, which is measured in points. Each percentage point of wrong answers costs 1 point. Any prices listed with the current cost are added on top and apply to both prompts together. The edit is kept only if the total cost falls.
+Lower the total cost, which is measured in points. Each percentage point of wrong answers costs 1 point. Any prices listed with the current cost are added on top and apply to both prompts together. An edit is kept only if the total cost falls.
 
 ## What one edit is
 
 One edit is one change with one purpose. It can add, rewrite, merge, move or delete instructions, in either prompt or both. Leave everything else as it is.
 
 Text between `<!-- locked -->` and `<!-- /locked -->` is fixed and costs nothing. Copy it word for word, markers included, in the same prompt and order.
-
+{{SEVERAL}}
 ## Steps
 
 Follow these steps in order:
