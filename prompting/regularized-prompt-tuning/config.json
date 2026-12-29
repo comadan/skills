@@ -20,7 +20,8 @@
   "max_words": null,
   "perplexity_model": "openai-community/gpt2-large",
   "max_steps": 15,
-  "max_rejections_in_a_row": 5,
+  "max_rejections_in_a_row": null,
+  "patience": 5,
   "confirm_wins": true,
   "judge_passes": 5,
   "consistency_passes": 3,
@@ -37,8 +38,6 @@
   "advice": "",
   "search": {
     "trials": 12,
-    "first_steps": 5,
-    "keep": 4,
     "parallel": 2,
     "free_words_above_start": [0, 300],
     "zero_chance": 0.25,

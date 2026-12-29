@@ -2,9 +2,9 @@
 
     python search.py TASK_DIR SEARCH_DIR [--config overrides.json] [--seed 0] [--draw-only]
 
-The penalty weights and the free length are drawn first and saved to trials.json. Every trial climbs for a few steps, the
-best ones continue to max_steps, and the winner has the best validation score, without any
-penalties. The test file is never opened. Running the same command again resumes an unfinished search.
+The penalty weights and the free length are drawn first and saved to trials.json. Every trial is a
+full tuning run, and the winner has the best validation score, without any penalties.
+The test file is never opened. Running the same command again resumes an unfinished search.
 """
 import argparse
 import json
@@ -47,12 +47,11 @@ def draw(search, seed, start_words, free_words=None):
 
 
 def result(climb):
-    """The validation score of a trial's current prompt, with the numbers worth comparing."""
-    current = climb.state["current"]
-    return {"trial": climb.dir.name, "weights": climb.config["weights"],
-            "free_words": climb.config["free_words"], "steps": climb.state["step"],
-            "train": current["score"], "validation": climb.evaluate(current["prompt"], "validation", "best"),
-            "words": total_words(current["prompt"]), "usd": climb.llm.spent}
+    """The scores of a trial's best prompt on validation, with the numbers worth comparing."""
+    best = climb.best_kept
+    return {"trial": climb.dir.name, "weights": climb.config["weights"], "free_words": climb.config["free_words"],
+            "steps": climb.state["step"], "best_step": best["step"], "train": best["train"], "validation": best["validation"],
+            "words": total_words(best["prompt"]), "usd": climb.llm.spent}
 
 
 def rank(result):
@@ -86,17 +85,17 @@ class Search:
             self.trials = {f"trial-{i:02}": t for i, t in enumerate(draw(self.options, seed, start_words, config["free_words"]), 1)}
             path.write_text(json.dumps({**plan, "trials": self.trials}, indent=2))
 
-    def climb(self, name, steps):
+    def climb(self, name):
         """Every trial uses the same seed, so it sees the same examples in the same order."""
         climb = Climb(Task(self.task_dir), self.dir / name, {**self.config, **self.trials[name]}, self.seed, self.client)
-        if not climb.state or climb.state["step"] < steps or not climb.state["finished"]:
-            climb.run(steps)
+        if not climb.state or not climb.state["finished"]:
+            climb.run()
         return result(climb)
 
-    def round(self, names, steps):
+    def run(self):
         done, failed = [], []
         with ThreadPoolExecutor(self.options["parallel"]) as pool:
-            for name, future in [(n, pool.submit(self.climb, n, steps)) for n in names]:
+            for name, future in [(n, pool.submit(self.climb, n)) for n in self.trials]:
                 try:
                     done.append(future.result())
                 except SpendLimit as stop:
@@ -107,27 +106,10 @@ class Search:
                     traceback.print_exc()
         if failed:
             raise SystemExit(f"Unfinished: {', '.join(failed)}. Run the same command again to resume.")
-        return done
-
-    def run(self):
-        names, last = list(self.trials), self.config["max_steps"]
-        first, keep = self.options["first_steps"], self.options["keep"]
-        early = []
-        if keep < len(names) and first < last:
-            path = self.dir / "first-round.json"
-            if not path.exists():
-                path.write_text(json.dumps(self.round(names, first)))
-            early = json.loads(path.read_text())
-            print(f"After {first} steps:")
-            show(early)
-            early.sort(key=rank)
-            names, early = [r["trial"] for r in early[:keep]], early[keep:]
-        final = self.round(names, last)
-        winner = min(final, key=rank)
-        print("Finalists:")
-        show(final, winner)
-        (self.dir / "results.json").write_text(json.dumps({"winner": winner["trial"], "trials": final + early}, indent=2))
-        print(f"Winner: {self.dir / winner['trial']}, ${sum(r['usd'] for r in final + early):.2f} spent on the API")
+        winner = min(done, key=rank)
+        show(done, winner)
+        (self.dir / "results.json").write_text(json.dumps({"winner": winner["trial"], "trials": done}, indent=2))
+        print(f"Winner: {self.dir / winner['trial']}, ${sum(r['usd'] for r in done):.2f} spent on the API")
         return winner["trial"]
 
 

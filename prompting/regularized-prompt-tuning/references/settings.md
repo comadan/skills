@@ -23,6 +23,12 @@ Each setting goes in the overrides file, with the same structure as `config.json
 - **Memory** (`steps_remembered`, 15 by default): how many steps back the tuner sees rejected edits. `changes_shown` (3) is how many answers each one fixed and broke are shown in full.
 - **Examples** (`failures_shown`, `successes_shown`): how many the tuner reads in each step. Every list stops at about `max_example_tokens` tokens, so long inputs mean fewer examples.
 
+## When a run stops
+
+- **Step limit** (`max_steps`, 15 by default).
+- **No gain on validation** (`patience`, 5 by default): this many kept edits in a row bring no new best validation score. Set it to 0 to turn this off.
+- **No edit kept** (`max_rejections_in_a_row`, off by default): this many steps in a row keep nothing. It saves money, but a useful edit often comes after a long losing streak.
+
 ## Caching
 
 Scoring a prompt on validation or test prints how much of the input came from the cache. 0% usually means the repeated text is under the model's minimum (512 tokens for Haiku 5.5), which is fine.

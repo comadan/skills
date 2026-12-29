@@ -290,9 +290,9 @@ def test_surprise_windows_match_one_pass():
     assert 0 < measure.surprise(text, model) < 5
 
 
-def search_config(trials, keep):
+def search_config(trials):
     settings = config()
-    return {**settings, "max_steps": 2, "search": {**settings["search"], "trials": trials, "keep": keep, "first_steps": 1, "ranges": {
+    return {**settings, "max_steps": 2, "search": {**settings["search"], "trials": trials, "ranges": {
         "length": [1, 20], "specific": [0.05, 1]}}}
 
 
@@ -308,7 +308,7 @@ def test_drawn_weights_cover_the_range_and_repeat_with_the_seed():
     assert lengths[:3] == [0, 0, 0] and lengths[3] > 0 and lengths[-1] > 14 and lengths[-1] <= 20
 
 
-def test_search_continues_the_best_and_resumes(task, tmp_path):
+def test_search_runs_every_setting_in_full_and_resumes(task, tmp_path):
     import search
 
     class Tuner(FakeClient):
@@ -316,19 +316,19 @@ def test_search_continues_the_best_and_resumes(task, tmp_path):
             with self.lock:
                 self.edits.append(GOOD)
             return super().create(**request)
-    settings, client = search_config(4, 2), Tuner([])
+    settings, client = search_config(4), Tuner([])
     # The fake judge and scorer need every weight to exist.
     settings["search"]["ranges"].update({"perplexity": [1, 1], "conceptual": [1, 1], "one_off": [1, 1]})
     settings["search"]["zero_chance"] = 0
     measure.surprise = lambda text, name: 1.0
     winner = search.Search(task.folder, tmp_path / "s", settings, client=client).run()
     saved = json.loads((tmp_path / "s/results.json").read_text())
-    assert saved["winner"] == winner and sorted(t["steps"] for t in saved["trials"]) == [1, 1, 2, 2]
+    assert saved["winner"] == winner and [t["steps"] for t in saved["trials"]] == [2] * 4
     calls = len(client.seen)
     assert search.Search(task.folder, tmp_path / "s", settings, client=client).run() == winner
     assert len(client.seen) == calls
     with pytest.raises(SystemExit):
-        search.Search(task.folder, tmp_path / "s", search_config(3, 2), client=client)
+        search.Search(task.folder, tmp_path / "s", search_config(3), client=client)
 
 
 def test_search_picks_the_best_raw_validation_score(task, tmp_path, monkeypatch):
@@ -336,19 +336,19 @@ def test_search_picks_the_best_raw_validation_score(task, tmp_path, monkeypatch)
     # Trial 1 scores higher. Trials 2 and 3 are shorter, so they have a lower cost.
     made = {"trial-01": (0.90, 600), "trial-02": (0.89, 100), "trial-03": (0.70, 50)}
 
-    def climb(self, name, steps):
+    def climb(self, name):
         score, words = made[name]
-        return {"trial": name, "weights": self.trials[name]["weights"], "free_words": 0, "steps": steps,
+        return {"trial": name, "weights": self.trials[name]["weights"], "free_words": 0, "steps": 2,
                 "train": 1.0, "usd": 0.0, "words": words, "validation": score}
     monkeypatch.setattr(search.Search, "climb", climb)
-    assert search.Search(task.folder, tmp_path / "s", search_config(3, 3)).run() == "trial-01"
+    assert search.Search(task.folder, tmp_path / "s", search_config(3)).run() == "trial-01"
     made["trial-02"] = (0.90, 100)  # Length breaks an exact tie.
-    assert search.Search(task.folder, tmp_path / "s", search_config(3, 3)).run() == "trial-02"
+    assert search.Search(task.folder, tmp_path / "s", search_config(3)).run() == "trial-02"
 
 
 def test_interrupted_validation_is_finished_before_a_winner_is_picked(task, tmp_path):
     import search
-    settings = search_config(3, 2)
+    settings = search_config(3)
     settings["search"]["ranges"] = {k: None for k in common.load_config()["weights"]}
     client = FakeClient([GOOD] * 50)
     honest, broken = client.create, {"on": False}
@@ -360,17 +360,12 @@ def test_interrupted_validation_is_finished_before_a_winner_is_picked(task, tmp_
             raise ConnectionError("cut off")
         return honest(**request)
     client.messages.create = create
-    first = search.Search(task.folder, tmp_path / "s", settings, client=client)
-    (tmp_path / "s/first-round.json").write_text(json.dumps(first.round(list(first.trials), 1)))
     broken["on"] = True
-    for name in first.trials:  # New prompts, so the final validation has to run again.
-        path = tmp_path / "s" / name / "scores-validation.json"
-        path.write_text("{}")
     with pytest.raises(SystemExit):
-        first.run()
+        search.Search(task.folder, tmp_path / "s", settings, client=client).run()
     broken["on"] = False
     search.Search(task.folder, tmp_path / "s", settings, client=client).run()
-    for trial in json.loads((tmp_path / "s/results.json").read_text())["trials"][:2]:
+    for trial in json.loads((tmp_path / "s/results.json").read_text())["trials"]:
         scores = json.loads((tmp_path / "s" / trial["trial"] / "scores-validation.json").read_text())
         assert all(v["examples"] == 100 for v in scores.values())
 
@@ -722,3 +717,52 @@ def test_no_penalties_flag_turns_every_weight_off(task, tmp_path, monkeypatch):
     assert saved and not any(saved.values())
     state = json.loads((tmp_path / "run/state.json").read_text())
     assert state["current"]["penalties"] == {} and state["current"]["prompt"] == pair(GOOD)
+
+
+def shorter(words):
+    """Right on everything, with fewer words each time, so each one is kept for its lower cost."""
+    return (GOOD[0] + "\n" + "please " * words, USER)
+
+
+def test_run_stops_when_validation_stops_improving(task, tmp_path):
+    edits = [shorter(n) for n in (9, 7, 5, 3, 1)]
+    run, _ = climb_with(task, tmp_path / "run", edits, dict(length=5, specific=0, one_off=0), max_steps=5, patience=2)
+    state = run.run()
+    # Validation is 0 at the start and 1 from step 1 on, so steps 2 and 3 bring no new best.
+    assert [(v["step"], v["validation"]) for v in state["validation"]] == [(0, 0), (1, 1), (2, 1), (3, 1)] and state["step"] == 3
+    assert common.read_prompt(tmp_path / "run", "best")["system"] == edits[0][0].strip()
+    assert state["current"]["prompt"]["system"] == edits[2][0].strip()
+    names = [v["names"] for v in json.loads((tmp_path / "run/scores-validation.json").read_text()).values()]
+    assert names == [["start"], ["step 1", "best"], ["step 2"], ["step 3"]]
+    run, _ = climb_with(task, tmp_path / "off", edits, dict(length=5, specific=0, one_off=0), max_steps=5, patience=0)
+    assert run.run()["step"] == 5
+
+
+def test_rejected_edits_are_not_validated_or_counted(task, tmp_path):
+    run, _ = climb_with(task, tmp_path / "run", [GOOD, *[("Be nice.", USER)] * 4], max_steps=5, patience=1)
+    state = run.run()
+    assert state["step"] == 5 and len(state["validation"]) == 2
+    assert len(common.read_jsonl(tmp_path / "run/calls-validation.jsonl")) == 200
+
+
+def test_validation_cut_off_after_a_kept_edit_is_finished_on_resume(task, tmp_path):
+    run, _ = climb_with(task, tmp_path / "run", [GOOD], max_steps=1)
+    evaluate = run.evaluate
+
+    def cut_off(prompt, split, name):
+        if name == "step 1":
+            raise ConnectionError("cut off")
+        return evaluate(prompt, split, name)
+    run.evaluate = cut_off
+    with pytest.raises(ConnectionError):
+        run.run()
+    run, _ = climb_with(task, tmp_path / "run", [], max_steps=1)
+    assert [v["validation"] for v in run.run()["validation"]] == [0, 1]
+
+
+def test_losing_streak_stops_a_run_only_when_asked(task, tmp_path):
+    poor = [(f"Be nice {n}.", USER) for n in range(6)]
+    run, _ = climb_with(task, tmp_path / "run", [*poor, GOOD], max_steps=7)
+    assert run.run()["current"]["score"] == 1
+    run, _ = climb_with(task, tmp_path / "short", [*poor, GOOD], max_steps=7, max_rejections_in_a_row=2)
+    assert run.run()["step"] == 2

@@ -5,9 +5,8 @@
 ## How it works
 
 1. Draw the settings. Weights are random on a log scale, and some are zero. The free length is random too, between the starting length and 300 words above it.
-2. Tune with every setting for `first_steps` steps.
-3. Continue the `keep` trials with the best validation scores to `max_steps`. If `keep` is at least `trials`, every trial runs in full.
-4. Pick the winner: the finalist with the highest validation score.
+2. Tune with every setting, as in a regular run. Each trial returns its best prompt on validation.
+3. Pick the winner: the trial with the highest validation score.
 
 The penalties only steer each trial's tuning. Trials are compared on the validation score alone, and length only breaks an exact tie.
 
@@ -15,7 +14,7 @@ The penalties only steer each trial's tuning. Trials are compared on the validat
 
 Change the `search` section of `config.json` through the overrides file:
 
-- `trials`, `first_steps`, `keep`: 12, 5 and 4 by default. For a cheap first look, use three to five trials and set `keep` to the same number.
+- `trials`: 12 by default. For a cheap first look, use three to five.
 - `ranges`: the lowest and highest weight for each penalty, when it is not zero. Set one to `null` to leave that penalty out, since the search ignores `weights`. Narrow them around the best values for a second search. `inconsistency` is `null` by default, and the search does not choose on it.
 - `free_words_above_start`: the range for the free length. To fix the free length instead, set `free_words`.
 - `parallel`: how many trials run at once.
