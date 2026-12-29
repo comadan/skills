@@ -3,7 +3,7 @@ import collections
 import itertools
 import random
 
-from common import answers, append_jsonl, fill, mean_score, template, total_words
+from common import answers, append_jsonl, fill, mean_score, points, template, total_words
 from measure import free_words
 
 
@@ -91,8 +91,7 @@ def what_changed(result, current, train, indexes, task, size):
         scores = [0.0 if a is None else task.score(a, row["label"]) for a in answers(row)]
         return min(scores), max(scores)
     old_rows = [current["rows"][i] for i in indexes]
-    before = {"wrong answers": 100 * (1 - mean_score(old_rows)), **current["penalties"]}
-    after = {"wrong answers": 100 * (1 - result["score"]), **result["penalties"]}
+    before, after = points(mean_score(old_rows), current["penalties"]), points(result["score"], result["penalties"])
     moved = [f"{k.replace('_', '-')} {before[k]:.2f} to {after[k]:.2f}" for k in before if abs(after.get(k, before[k]) - before[k]) >= 0.005]
     changed = {"Fixed": [], "Broke": []}
     for i, new, old in zip(indexes, result["rows"], old_rows):

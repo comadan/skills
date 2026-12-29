@@ -33,4 +33,4 @@ The first command shows the settings and the spending limit without tuning. Show
 
 - **Look for a pattern, not a champion.** With few trials, the gaps between them may be noise. A penalty matters if the trials that share it do better together.
 - **Compare the winner with plain tuning.** If plain tuning scores higher on validation, use its prompt.
-- **More tries find better scores by luck.** To claim that the penalties helped, give tuning without penalties the same number of tries: run `climb.py` with all weights at 0 and a different `--seed` each time.
+- **More tries find better scores by luck.** To claim that the penalties helped, give tuning without penalties the same number of tries: run `climb.py --no-penalties` with a different `--seed` each time.
