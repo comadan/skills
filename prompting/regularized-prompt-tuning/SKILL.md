@@ -18,7 +18,7 @@ Tune a prompt the way a model is trained: lower a cost on training data, and jud
 
 **Three models, three roles.** The classifier runs the prompt being tuned. The tuner sorts the mistakes by cause and proposes several edits per step, and at most one is kept. The judge counts instructions by type: conceptual, specific and one-off. Code computes the cost and decides what to keep.
 
-**Each data split has one job.** The tuner learns from training failures. Choose between runs and settings by validation score, never by cost, because costs with different penalties are not comparable. Score only the final prompt on test. If test scores influence a choice, new test examples are needed.
+**Each data split has one job.** The tuner learns from training failures. Validation picks the best step of a run and stops it when it no longer improves. Choose between runs and settings by validation score, never by cost, because costs with different penalties are not comparable. Because so many choices use it, the validation score of the result is slightly too high. Test is the clean measure, so score only the final prompt on it. If test scores influence a choice, new test examples are needed.
 
 **Small gains are often noise.** With 200 examples, a difference under about 5 points can be luck.
 
@@ -44,7 +44,7 @@ Install `anthropic`. The API needs `ANTHROPIC_API_KEY` or an `ant auth login` si
 Put changes to `config.json` in a separate overrides file. Settle these with the user before the run:
 
 - **Classifier**: the model and effort that will run the prompt in real use.
-- **Budget** (`max_spend_usd`): a limit per run, or per trial in a search. Tell the user the estimated cost. A step scores the training set about 1.5 times, plus 100 examples for each of four edits. It makes one or two tuner calls, and nine judge calls when instructions are priced. Each run also scores validation twice.
+- **Budget** (`max_spend_usd`): a limit per run, or per trial in a search. Tell the user the estimated cost. A step scores the training set about 1.5 times, plus 100 examples for each of four edits. It makes one or two tuner calls, and nine judge calls when instructions are priced. Each run also scores validation for the starting prompt and after every kept edit.
 
 Read [references/settings.md](references/settings.md) to use another model, run the tuner on a Claude plan, cap the length, reward answers that stay the same between runs, or add penalties.
 
@@ -62,7 +62,7 @@ Then tune for accuracy alone:
 python S/climb.py TASK RUN --config overrides.json --no-penalties
 ```
 
-The same command resumes a stopped run. `steps.jsonl` records every edit and its cost, `edits.jsonl` the tuner's reasons, and `best-system.md` and `best-user.md` the result.
+The same command resumes a stopped run. `steps.jsonl` records every edit and its cost, `edits.jsonl` the tuner's reasons, and `best-system.md` and `best-user.md` the result: the kept prompt with the best validation score, which may not be the last one.
 
 ### 4. Add penalties if they are needed
 

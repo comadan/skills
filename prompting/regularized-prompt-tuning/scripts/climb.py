@@ -3,9 +3,10 @@
     python climb.py TASK_DIR RUN_DIR [--config overrides.json] [--seed 0] [--no-penalties]
     python climb.py TASK_DIR RUN_DIR --evaluate test [--prompt NAME]
 
-The loop reads training examples only, then scores the first and last prompts on
-validation. It never opens the test file, which only --evaluate reads. Running the
-same command again resumes an unfinished run.
+The tuner and the choice of edits use training examples only. Each kept prompt is also
+scored on validation, to pick the best one and to stop when it no longer improves. The
+test file is never opened, except by --evaluate. Running the same command again resumes
+an unfinished run.
 """
 import argparse
 import itertools
@@ -104,7 +105,7 @@ class Climb:
             raise SystemExit(f"The starting prompts have {total_words(prompt)} words, over the max_words limit of {limit}.")
         measured = self.measure(joined(prompt, priced))
         current = self.scored(prompt, self.classifier.run(prompt, train, "train"), measured)
-        self.state = {"step": 0, "rejected_in_a_row": 0, "rejections": [], "diagnosis": None, "start": measured,
+        self.state = {"step": 0, "rejected_in_a_row": 0, "rejections": [], "diagnosis": None, "validation": [], "start": measured,
                       "current": current, "finished": False, "usd": 0.0}
         while current["passes"] < self.repeats:
             current = self.rescored(current, train)
@@ -217,6 +218,27 @@ class Climb:
                                if r["step"] > state["step"] - self.config["steps_remembered"]]
         self.save()
 
+    def validate(self):
+        """Score the current prompt on validation, if it is new."""
+        prompt, scored = self.state["current"]["prompt"], self.state["validation"]
+        if not scored or scored[-1]["prompt"] != prompt:
+            step = self.state["step"]
+            score = self.evaluate(prompt, "validation", f"step {step}" if step else "start")
+            scored.append({"step": step, "prompt": prompt, "train": self.state["current"]["score"], "validation": score})
+            self.save()
+
+    @property
+    def best_kept(self):
+        """The kept prompt with the best validation score. The earliest wins a tie."""
+        return max(self.state["validation"], key=lambda v: v["validation"])
+
+    def stalled(self):
+        """True after `patience` kept edits in a row without a new best validation score, or after
+        too many steps in a row without a kept edit. Either limit may be off."""
+        scored, patience, losses = self.state["validation"], self.config["patience"], self.config["max_rejections_in_a_row"]
+        return bool(patience and len(scored) - 1 - scored.index(self.best_kept) >= patience
+                    or losses and self.state["rejected_in_a_row"] >= losses)
+
     def run(self, max_steps=None):
         try:
             return self._run(self.config["max_steps"] if max_steps is None else max_steps)
@@ -230,14 +252,17 @@ class Climb:
             self.begin(train)
         self.state["finished"] = False
         self.save()
-        while self.state["step"] < limit and self.state["rejected_in_a_row"] < self.config["max_rejections_in_a_row"]:
+        self.validate()
+        while self.state["step"] < limit and not self.stalled():
             self.step(train)
-            print(f"step {self.state['step']}: cost {self.state['current']['cost']:.2f}, "
-                  f"score {self.state['current']['score']:.3f}, ${self.llm.spent:.2f}", flush=True)
+            self.validate()
+            print(f"step {self.state['step']}: cost {self.state['current']['cost']:.2f}, score {self.state['current']['score']:.3f}, "
+                  f"validation {self.state['validation'][-1]['validation']:.3f}, ${self.llm.spent:.2f}", flush=True)
+        best = self.best_kept
         write_prompt(self.dir, "start", self.task.prompt)
-        write_prompt(self.dir, "best", self.state["current"]["prompt"])
-        for name, prompt in (("start", self.task.prompt), ("best", self.state["current"]["prompt"])):
-            self.evaluate(prompt, "validation", name)
+        write_prompt(self.dir, "best", best["prompt"])
+        self.evaluate(best["prompt"], "validation", "best")
+        print(f"Best on validation: step {best['step']}, {best['validation']:.3f}", flush=True)
         self.state["finished"] = True
         self.save()
         return self.state

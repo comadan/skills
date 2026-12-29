@@ -50,7 +50,7 @@ flowchart TB
     cost --> keep{"Lower cost, and still lower after a second scoring?"}
     keep -->|"keep or undo, then repeat"| tuner
   end
-  keep -->|"after the last step"| validation["Score on validation data, no penalties"]
+  keep -->|"each kept prompt"| validation["Score on validation data, no penalties: keep the best, stop when it no longer improves"]
   validation -->|"next settings"| draw
   validation -->|"settings with the best score"| test["Score on test data, once"]
 ```
