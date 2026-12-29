@@ -331,6 +331,16 @@ def test_search_continues_the_best_and_resumes(task, tmp_path):
         search.Search(task.folder, tmp_path / "s", search_config(3, 2), client=client)
 
 
+def test_search_runs_every_setting_to_the_end_by_default(task, tmp_path):
+    import search
+    settings = search_config(3, common.load_config()["search"]["keep"])
+    settings["search"].update(ranges={k: None for k in common.load_config()["weights"]}, parallel=1)
+    late = [("Decide the size.\nBe nice.", USER), GOOD]  # The win comes after first_steps, which is 1.
+    search.Search(task.folder, tmp_path / "s", settings, client=FakeClient(late * 3)).run()
+    trials = json.loads((tmp_path / "s/results.json").read_text())["trials"]
+    assert [(t["steps"], t["train"]) for t in trials] == [(2, 1.0)] * 3 and not (tmp_path / "s/first-round.json").exists()
+
+
 def test_search_picks_the_best_raw_validation_score(task, tmp_path, monkeypatch):
     import search
     # Trial 1 scores higher. Trials 2 and 3 are shorter, so they have a lower cost.

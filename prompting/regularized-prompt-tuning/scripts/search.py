@@ -2,9 +2,9 @@
 
     python search.py TASK_DIR SEARCH_DIR [--config overrides.json] [--seed 0] [--draw-only]
 
-The penalty weights and the free length are drawn first and saved to trials.json. Every trial climbs for a few steps, the
-best ones continue to max_steps, and the winner has the best validation score, without any
-penalties. The test file is never opened. Running the same command again resumes an unfinished search.
+The penalty weights and the free length are drawn first and saved to trials.json. Every trial climbs to max_steps, and the
+winner has the best validation score, without any penalties. With "keep" set, only that many trials go past "first_steps".
+The test file is never opened. Running the same command again resumes an unfinished search.
 """
 import argparse
 import json
@@ -113,7 +113,7 @@ class Search:
         names, last = list(self.trials), self.config["max_steps"]
         first, keep = self.options["first_steps"], self.options["keep"]
         early = []
-        if keep < len(names) and first < last:
+        if keep and keep < len(names) and first < last:
             path = self.dir / "first-round.json"
             if not path.exists():
                 path.write_text(json.dumps(self.round(names, first)))
@@ -124,7 +124,7 @@ class Search:
             names, early = [r["trial"] for r in early[:keep]], early[keep:]
         final = self.round(names, last)
         winner = min(final, key=rank)
-        print("Finalists:")
+        print("Final scores:")
         show(final, winner)
         (self.dir / "results.json").write_text(json.dumps({"winner": winner["trial"], "trials": final + early}, indent=2))
         print(f"Winner: {self.dir / winner['trial']}, ${sum(r['usd'] for r in final + early):.2f} spent on the API")

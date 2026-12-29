@@ -37,8 +37,8 @@
   "advice": "",
   "search": {
     "trials": 12,
+    "keep": null,
     "first_steps": 5,
-    "keep": 4,
     "parallel": 2,
     "free_words_above_start": [0, 300],
     "zero_chance": 0.25,
