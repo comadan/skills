@@ -3,7 +3,7 @@ import collections
 import itertools
 import random
 
-from common import answers, append_jsonl, fill, mean_score, points, template, total_words
+from common import answers, append_jsonl, fill, mean_score, template, total_words
 from measure import free_words
 
 
@@ -53,26 +53,27 @@ def explain_score(weights):
     inconsistency, kinds = weights.get("inconsistency"), shown_kinds(weights)
     if not kinds and not inconsistency:
         return "Raise the score, which is the accuracy (%). An edit is kept only if the score rises."
-    meaning = {"length": "words beyond a free allowance",
+    meaning = {"length": "words beyond any free allowance",
                "conceptual": "guide judgment on most inputs" + ("" if weights["conceptual"] else ", and are free"),
                "specific": "each concrete rule or definition",
                "one_off": "each exception or rule for an unusual input" + (
                    ", which costs the most" if weights["one_off"] > max(weights["specific"], weights["conceptual"]) else ""),
-               "perplexity": "a small extra cost"}
-    formula = "score = accuracy (%)" + " − complexity" * bool(kinds) + " − inconsistency" * bool(inconsistency)
-    parts = ["Complexity has a cost. " * bool(kinds) + "Raise the score, which is computed as follows:", formula]
+               "perplexity": "an extra cost"}
+    formula = " − ".join(["score = accuracy (%)"] + ["complexity"] * bool(kinds) + ["inconsistency"] * bool(inconsistency))
+    parts = [("Complexity has a cost. " if kinds else "") + "Raise the score, which is computed as follows:", formula]
     if kinds:
         parts.append("Complexity is the sum of:\n\n" + "\n".join(f"- {KINDS[k]}: {meaning[k]}" for k in kinds))
     if inconsistency:
-        parts.append("Inconsistency is the chance that two runs on the same input give different answers.")
-    parts.append("The current score lists the prices. An edit is kept only if the score rises."
-                 + " Before adding a rule, ask what the prompt has failed to explain, and explain that instead." * bool(kinds))
+        parts.append("Inconsistency is the price of the chance that two runs on the same input give different answers.")
+    parts.append("The current score lists the prices. An edit is kept only if the score rises.")
+    if kinds and not weights["conceptual"]:
+        parts[-1] += " Before adding a rule, ask what the prompt has failed to explain, and explain that instead."
     return "\n\n".join(parts)
 
 
-def score_terms(score, penalties):
+def score_terms(accuracy, penalties):
     """The parts of the score: accuracy, and complexity and inconsistency if they have a price."""
-    terms, complexity = {"accuracy": 100 * score}, [penalties[k] for k in KINDS if k in penalties]
+    terms, complexity = {"accuracy": 100 * accuracy}, [penalties[k] for k in KINDS if k in penalties]
     if complexity:
         terms["complexity"] = sum(complexity)
     if "inconsistency" in penalties:
@@ -80,34 +81,36 @@ def score_terms(score, penalties):
     return terms
 
 
-def show_score(state, config, start):
+def show_score(current, config, start):
     """The current score, and a table of what the complexity costs."""
-    weights, penalties, measured = config["weights"], state["penalties"], state["measured"]
-    terms, kinds = score_terms(state["score"], penalties), shown_kinds(weights)
-    lines = [f"Score: {100 - state['cost']:.2f}" + (" = " + " − ".join(f"{v:.2f} {k}" for k, v in terms.items()) if len(terms) > 1 else "")]
+    weights, penalties, measured = config["weights"], current["penalties"], current["measured"]
+    terms, kinds = score_terms(current["score"], penalties), shown_kinds(weights)
+    lines = [f"Score: {100 - current['cost']:.2f}" + (" = " + " − ".join(f"{v:.2f} {k}" for k, v in terms.items()) if len(terms) > 1 else "")]
     if kinds:
         lines += ["", "| Complexity | Price | This prompt | Cost |", "|---|---|---|---|"]
     for kind in kinds:
         if kind == "length":
             price, amount = f"{weights[kind]:g} per 300 words, after the first {free_words(config, start)}", f"{measured['words']} words"
         elif kind == "perplexity":
-            price, amount = "small", ""
+            price, amount = "varies", ""
         else:
             price, amount = (f"{weights[kind]:g} each", measured[kind]) if weights[kind] else ("free", "")
         lines.append(f"| {KINDS[kind]} | {price} | {amount} | {penalties.get(kind, 0):.2f} |")
     if weights.get("inconsistency"):
         lines += ["", f"Inconsistency costs {weights['inconsistency']:g} for each 1% chance of a different answer."]
     if config["max_words"]:
-        lines += ["", f"Hard limit: {config['max_words']} words, locked sections included. The prompts now have {total_words(state['prompt'])}."]
+        lines += ["", f"Hard limit: {config['max_words']} words, locked sections included. The prompts now have {total_words(current['prompt'])}."]
     return "\n".join(lines)
 
 
 def score_change(before, after, examples):
-    """How an edit moved the score. Both are (accuracy as a share, penalties)."""
-    (old, new), (old_terms, new_terms) = [100 - sum(points(*x).values()) for x in (before, after)], [score_terms(*x) for x in (before, after)]
-    # An edit that stopped early has no inconsistency yet.
-    moves = [f"{k} {new_terms[k] - old_terms[k]:+.2f}" for k in old_terms if k in new_terms]
-    return f"Score {old:.2f} to {new:.2f} on {examples} examples" + (f": {', '.join(moves)}" if len(moves) > 1 else "") + "."
+    """How an edit moved the score. Both are (accuracy as a share, penalties). An edit scored only once
+    has no inconsistency yet, so only the parts that both have are compared."""
+    old, new = score_terms(*before), score_terms(*after)
+    shared = [k for k in old if k in new]
+    was, now = (2 * terms["accuracy"] - sum(terms[k] for k in shared) for terms in (old, new))
+    moves = ", ".join(f"{k} {new[k] - old[k]:+.2f}" for k in shared)
+    return f"Score {was:.2f} to {now:.2f} on {examples} examples" + (f": {moves}." if len(shared) > 1 else ".")
 
 
 def count_types(mistakes, most):
@@ -154,10 +157,12 @@ def what_changed(result, current, train, indexes, task, size):
 
 
 def show_history(tried, tokens):
-    """Every edit tried, in order. If they don't all fit, the oldest rejected ones are left out."""
+    """Every edit tried, in order. If they don't all fit, the oldest details go first, then the oldest rejected edits."""
     texts, left = [], 3 * tokens
     for edit in reversed(tried):
-        text = "\n  ".join([f"- Step {edit['step']}, {edit['outcome']}: {edit['change']}", edit["result"], *edit["details"]])
+        text, details = f"- Step {edit['step']}, {edit['outcome']}: {edit['change']}\n  {edit['result']}", "".join(f"\n  {d}" for d in edit["details"])
+        if len(text + details) <= left:
+            text += details
         left -= len(text)
         if left >= 0 or edit["outcome"] == "accepted":
             texts.append(text)

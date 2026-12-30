@@ -16,7 +16,7 @@ import random
 import statistics
 from pathlib import Path
 
-from common import (Classifier, Task, answers, append_jsonl, cached_share, digest, joined, load_config, mean_score, points, priced,
+from common import (Classifier, Task, answers, append_jsonl, cached_share, digest, joined, load_config, mean_score, priced,
                     prompt_id, read_prompt, skill_version, total_words, write_prompt)
 from llm import LLM, SpendLimit
 from measure import Measurer, penalties
@@ -97,7 +97,7 @@ class Climb:
         if self.price and passes > 1:  # One pass can't show it, so the cost is then a lower bound.
             parts["inconsistency"] = self.price * 100 * inconsistency(rows, self.task.score)
         return {"prompt": prompt, "score": score, "penalties": parts, "measured": measured,
-                "cost": sum(points(score, parts).values()), "rows": rows, "passes": passes}
+                "cost": 100 * (1 - score) + sum(parts.values()), "rows": rows, "passes": passes}
 
     def begin(self, train):
         prompt, limit = self.task.prompt, self.config["max_words"]

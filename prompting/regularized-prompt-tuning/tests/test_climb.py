@@ -571,6 +571,9 @@ def test_long_history_loses_its_oldest_rejected_edits():
     tried = [{"step": n, "outcome": "accepted" if n in (1, 4) else "rejected", "change": "x" * 270, "result": "", "details": []} for n in range(1, 7)]
     text = tuner_module.show_history(tried, tokens=300)
     assert [line.split(",")[0] for line in text.splitlines() if line.startswith("- ")] == ["- Step 1", "- Step 4", "- Step 5", "- Step 6"]
+    # Long inputs cost an edit its details, not its place.
+    tried[-1]["details"] = ["y" * 5000]
+    assert tuner_module.show_history(tried, tokens=300) == text
 
 
 def test_tuner_sees_what_a_rejected_edit_fixed_and_broke(task, tmp_path):
@@ -780,10 +783,11 @@ def test_tuner_reads_a_score_made_of_the_prices_in_use():
     default = explained(**common.load_config()["weights"])
     assert default.startswith("Complexity has a cost. Raise the score, which is computed as follows:\n\nscore = accuracy (%) − complexity\n\nComplexity is the sum of:")
     assert items(default) == [
-        "- Length: words beyond a free allowance", "- Principles: guide judgment on most inputs, and are free", "- Rules: each concrete rule or definition",
-        "- Special cases: each exception or rule for an unusual input, which costs the most", "- Unnatural wording: a small extra cost"]
+        "- Length: words beyond any free allowance", "- Principles: guide judgment on most inputs, and are free", "- Rules: each concrete rule or definition",
+        "- Special cases: each exception or rule for an unusual input, which costs the most", "- Unnatural wording: an extra cost"]
     assert explained() == "Raise the score, which is the accuracy (%). An edit is kept only if the score rises."
-    assert items(explained(length=3)) == ["- Length: words beyond a free allowance"]
+    assert items(explained(length=3)) == ["- Length: words beyond any free allowance"]
+    assert "Before adding a rule" in default and "Before adding a rule" not in explained(conceptual=0.5, one_off=0.2)
     assert items(explained(conceptual=0.5, one_off=0.2)) == [
         "- Principles: guide judgment on most inputs", "- Special cases: each exception or rule for an unusual input"]
     alone = explained(inconsistency=1)
@@ -801,7 +805,7 @@ def test_current_score_shows_each_price_and_cost():
     assert shown({}, {"length": 1.0, "perplexity": 0.5, "specific": 4.0, "one_off": 1.0}) == [
         "Score: 70.50 = 77.00 accuracy − 6.50 complexity", *heading,
         "| Length | 5 per 300 words, after the first 200 | 260 words | 1.00 |", "| Principles | free |  | 0.00 |", "| Rules | 0.25 each | 16 | 4.00 |",
-        "| Special cases | 1 each | 1 | 1.00 |", "| Unnatural wording | small |  | 0.50 |"]
+        "| Special cases | 1 each | 1 | 1.00 |", "| Unnatural wording | varies |  | 0.50 |"]
     zero = dict.fromkeys(common.load_config()["weights"], 0)
     assert shown(zero, {}) == ["Score: 77.00"]
     assert shown({**zero, "length": 3, "inconsistency": 0.5}, {"length": 0.6, "inconsistency": 1.5}, max_words=400) == [
@@ -813,4 +817,4 @@ def test_score_change_shows_what_sank_an_edit():
     change = tuner_module.score_change
     assert change((0.77, {"specific": 6.5}), (0.775, {"specific": 7.5}), 400) == "Score 70.50 to 70.00 on 400 examples: accuracy +0.50, complexity +1.00."
     assert change((0.77, {}), (0.765, {}), 100) == "Score 77.00 to 76.50 on 100 examples."
-    assert change((0.8, {"one_off": 1, "inconsistency": 2}), (0.7, {"one_off": 3}), 100) == "Score 77.00 to 67.00 on 100 examples: accuracy -10.00, complexity +2.00."
+    assert change((0.8, {"one_off": 1, "inconsistency": 2}), (0.7, {"one_off": 3}), 100) == "Score 79.00 to 67.00 on 100 examples: accuracy -10.00, complexity +2.00."

@@ -21,7 +21,7 @@ Each setting goes in the overrides file, with the same structure as `config.json
 - **Edits per step** (`edits_per_step`, 4 by default): each edit is scored on `block_size` examples, and only the best on the whole training set. More edits cost more and give lucky ones more chances. With long prompts, raise the tuner's `max_tokens`, because one answer holds every version.
 - **Diagnosis** (`failures_diagnosed`, 50 by default): how many failures the tuner sorts by cause each time the prompts change. Set it to 0 to skip that call.
 - **History**: the tuner sees every edit tried so far, with how each one moved the score. For those tried on the current prompts, it also sees up to `changes_shown` (3) answers that each fixed and as many that it broke.
-- **Examples** (`failures_shown`, `successes_shown`): how many the tuner reads in each step. Every list stops at about `max_example_tokens` tokens, so long inputs mean fewer examples, and the history then loses its oldest rejected edits.
+- **Examples** (`failures_shown`, `successes_shown`): how many the tuner reads in each step. Every list stops at about `max_example_tokens` tokens, so long inputs mean fewer examples, and a history that does not fit loses its oldest details, then its oldest rejected edits.
 
 ## When a run stops
 
