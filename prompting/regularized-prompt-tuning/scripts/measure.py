@@ -12,17 +12,13 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from common import digest, fill, load_config, priced, template
+from common import digest, fields, fill, list_of, load_config, priced, template
 from llm import LLM
 
 TYPES = ("conceptual", "specific", "one_off")
 OPENING = "The following text is a set of instructions.\n\n"
-JUDGE_SCHEMA = {
-    "type": "object", "additionalProperties": False, "required": ["instructions"],
-    "properties": {"instructions": {"type": "array", "items": {
-        "type": "object", "additionalProperties": False, "required": ["quote", "applies_to", "type"],
-        "properties": {"quote": {"type": "string"}, "applies_to": {"type": "string"},
-                       "type": {"type": "string", "enum": list(TYPES)}}}}}}
+JUDGE_SCHEMA = fields(instructions=list_of(fields(
+    quote={"type": "string"}, applies_to={"type": "string"}, type={"type": "string", "enum": list(TYPES)})))
 
 _models, _model_lock = {}, threading.Lock()
 

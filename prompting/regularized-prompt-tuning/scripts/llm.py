@@ -92,8 +92,9 @@ class LLM:
             data = reply.get("structured_output") if schema else reply.get("result")
             if not reply.get("is_error") and (not schema or set(schema["required"]) <= set(data or {})):
                 usage = reply["usage"]
+                written, cached = (usage.get(f"cache_{k}_input_tokens", 0) for k in ("creation", "read"))
                 return {"data": data, "thinking": "", "stop_reason": "end_turn",
-                        "tokens_in": sum(usage.get(k, 0) for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens")),
+                        "tokens_in": usage["input_tokens"] + written + cached, "tokens_written": written, "tokens_cached": cached,
                         "tokens_out": usage["output_tokens"], "usd": 0.0, "plan_usd": reply.get("total_cost_usd", 0.0)}
             problem = str(reply.get("result"))
         raise RuntimeError(f"The claude command failed 3 times: {problem}")

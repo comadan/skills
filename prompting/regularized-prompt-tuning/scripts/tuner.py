@@ -3,16 +3,9 @@ import collections
 import itertools
 import random
 
-from common import answers, append_jsonl, fill, mean_score, template, total_words
+from common import append_jsonl, fields, fill, list_of, template, total_words
 from measure import free_words
-
-
-def fields(**properties):
-    return {"type": "object", "additionalProperties": False, "required": list(properties), "properties": properties}
-
-
-def list_of(items):
-    return {"type": "array", "items": items}
+from task import answers, mean_score
 
 
 TEXT, NUMBER = {"type": "string"}, {"type": "integer"}
@@ -50,7 +43,7 @@ def shown_kinds(weights):
 
 def explain_score(weights):
     """What the score is made of. Without prices, it is the accuracy alone."""
-    inconsistency, kinds = weights.get("inconsistency"), shown_kinds(weights)
+    inconsistency, kinds = weights["inconsistency"], shown_kinds(weights)
     if not kinds and not inconsistency:
         return "Raise the score, which is the accuracy (%). An edit is kept only if the score rises."
     meaning = {"length": "words beyond any free allowance",
@@ -96,7 +89,7 @@ def show_score(current, config, start):
         else:
             price, amount = (f"{weights[kind]:g} each", measured[kind]) if weights[kind] else ("free", "")
         lines.append(f"| {KINDS[kind]} | {price} | {amount} | {penalties.get(kind, 0):.2f} |")
-    if weights.get("inconsistency"):
+    if weights["inconsistency"]:
         lines += ["", f"Inconsistency costs {weights['inconsistency']:g} for each 1% chance of a different answer."]
     if config["max_words"]:
         lines += ["", f"Hard limit: {config['max_words']} words, locked sections included. The prompts now have {total_words(current['prompt'])}."]
@@ -172,7 +165,7 @@ def show_history(tried, tokens):
 class Tuner:
     def __init__(self, llm, task, config, run_dir, seed):
         self.llm, self.task, self.config, self.dir, self.seed = llm, task, config, run_dir, seed
-        self.repeats = bool(config["weights"].get("inconsistency"))
+        self.repeats = bool(config["weights"]["inconsistency"])
 
     def show(self, titles, pairs):
         return fit([f"{title}\n{show_example(*p, repeats=self.repeats)}" for title, p in zip(titles, pairs)], self.config["max_example_tokens"])

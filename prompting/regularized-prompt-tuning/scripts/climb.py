@@ -16,10 +16,10 @@ import random
 import statistics
 from pathlib import Path
 
-from common import (Classifier, Task, answers, append_jsonl, cached_share, digest, joined, load_config, mean_score, priced,
-                    prompt_id, read_prompt, skill_version, total_words, write_prompt)
+from common import append_jsonl, digest, joined, load_config, priced, prompt_id, read_prompt, skill_version, total_words, write_prompt
 from llm import LLM, SpendLimit
 from measure import Measurer, penalties
+from task import Classifier, Task, answers, cached_share, mean_score
 from tuner import Tuner, what_changed
 
 
@@ -76,7 +76,7 @@ class Climb:
         # One judge reading is enough to choose between edits. The chosen edit is then measured in full.
         self.measure_roughly = Measurer({**config, "judge_passes": 1}, self.llm, self.dir / "measurements")
         self.tuner = Tuner(self.llm, task, config, self.dir, seed)
-        self.price = config["weights"].get("inconsistency", 0)
+        self.price = config["weights"]["inconsistency"]
         self.repeats = max(2, config["consistency_passes"]) if self.price else 1
 
     def save_spent(self):
@@ -84,7 +84,6 @@ class Climb:
         self.spent_path.write_text(json.dumps(self.llm.spent))
 
     def save(self):
-        self.state["usd"] = self.llm.spent
         temporary = self.state_path.with_suffix(".tmp")
         temporary.write_text(json.dumps(self.state, ensure_ascii=False))
         temporary.replace(self.state_path)
@@ -106,7 +105,7 @@ class Climb:
         measured = self.measure(joined(prompt, priced))
         current = self.scored(prompt, self.classifier.run(prompt, train, "train"), measured)
         self.state = {"step": 0, "rejected_in_a_row": 0, "tried": [], "diagnosis": None, "validation": [], "start": measured,
-                      "current": current, "finished": False, "usd": 0.0}
+                      "current": current, "finished": False}
         while current["passes"] < self.repeats:
             current = self.rescored(current, train)
         self.state["current"] = current
@@ -307,9 +306,8 @@ def main():
     config, seed = load_config(args.config), args.seed
     if args.no_penalties:
         config["weights"] = {kind: 0 for kind in config["weights"]}
-    settings = Path(args.run) / "settings.json"
-    if args.evaluate and settings.exists():
-        saved = json.loads(settings.read_text())
+    if args.evaluate and (Path(args.run) / "state.json").exists():
+        saved = json.loads((Path(args.run) / "settings.json").read_text())
         # Keeps the run's settings, except that --config may change the spend limit.
         limit = json.loads(Path(args.config).read_text()).get("max_spend_usd") if args.config else None
         config, seed = {**saved["config"], **({"max_spend_usd": limit} if limit else {})}, saved["seed"]

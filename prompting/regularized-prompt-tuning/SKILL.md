@@ -33,7 +33,7 @@ Create a task folder:
 - `system.md` and `user.md`: the starting prompts, both tuned. Ask for `evidence`, then `label`, because the classifier must answer with those two fields. Put `{{LABELS}}` where the allowed answers go, if useful.
 - `{{INPUT}}` in `user.md`: where each example goes. Put it after all the text that repeats, with only a short closing instruction below it, so that the repeated text can be cached. Do not pad a prompt to make it cacheable.
 - `train.jsonl`, `validation.jsonl`, `test.jsonl`: one `{"id", "input", "label"}` per line, with no example in two files. Split at random, with a similar mix of labels in each. Aim for a few hundred each, and more for test. With under about 100 each, warn the user that results will be mostly noise and suggest labeling more.
-- `task.json`: `labels`, the allowed answers, and `scorer` if exact match does not fit. The `Task` class in `common.py` lists the options.
+- `task.json`: `labels`, the allowed answers, and `scorer` if exact match does not fit. The `Task` class in `task.py` lists the options.
 
 Wrap text that must not change, such as safety rules and the part around `{{INPUT}}`, in `<!-- locked -->` and `<!-- /locked -->`. The tuner cannot edit it, and it costs nothing.
 
