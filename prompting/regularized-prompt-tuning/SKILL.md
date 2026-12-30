@@ -18,7 +18,7 @@ Tune a prompt the way a model is trained: lower a cost on training data, and jud
 
 **Three models, three roles.** The classifier runs the prompt being tuned. The tuner sorts the mistakes by cause and proposes several edits per step, and at most one is kept. The judge counts instructions by type: conceptual, specific and one-off. Code computes the cost and decides what to keep.
 
-**Each data split has one job.** The tuner learns from training failures. Validation picks the best step of a run and stops it when it no longer improves. Choose between runs and settings by validation score, never by cost, because costs with different penalties are not comparable. Because so many choices use it, the validation score of the result is slightly too high. Test is the clean measure, so score only the final prompt on it. If test scores influence a choice, new test examples are needed.
+**Each data split has one job.** The tuner learns from training failures. Validation picks the best step of a run, and the run stops early when validation no longer improves or no edit is kept for many steps. Choose between runs and settings by validation score, never by cost, because costs with different penalties are not comparable. Because so many choices use it, the validation score of the result is slightly too high. Test is the clean measure, so score only the final prompt on it. If test scores influence a choice, new test examples are needed.
 
 **Small gains are often noise.** With 200 examples, a difference under about 5 points can be luck.
 
