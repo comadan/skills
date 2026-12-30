@@ -308,8 +308,8 @@ def test_drawn_weights_cover_the_range_and_repeat_with_the_seed():
     free = sorted(t["free_words"] for t in trials)
     assert 100 <= free[0] <= 125 and 375 <= free[-1] <= 400
     assert {t["free_words"] for t in search.draw(options, 1, 100, 250)} == {250}
-    lengths = sorted(t["weights"]["length"] for t in trials)
-    assert lengths[:3] == [0, 0, 0] and lengths[3] > 0 and lengths[-1] > 14 and lengths[-1] <= 20
+    lengths, highest = sorted(t["weights"]["length"] for t in trials), options["ranges"]["length"][1]
+    assert lengths[:3] == [0, 0, 0] and 0 < lengths[3] and 0.7 * highest < lengths[-1] <= highest
 
 
 def test_search_runs_every_setting_in_full_and_resumes(task, tmp_path):
@@ -830,7 +830,7 @@ def shown(weights, penalties, **settings):
 
 def test_current_score_shows_each_price_and_cost():
     heading = ["", "| Complexity | Price | This prompt | Cost |", "|---|---|---|---|"]
-    assert shown({}, {"length": 1.0, "perplexity": 0.5, "specific": 4.0, "one_off": 1.0}) == [
+    assert shown({"length": 5, "specific": 0.25, "one_off": 1}, {"length": 1.0, "perplexity": 0.5, "specific": 4.0, "one_off": 1.0}) == [
         "Score: 70.50 = 77.00 accuracy − 6.50 complexity", *heading,
         "| Length | 5 per 300 words, after the first 200 | 260 words | 1.00 |", "| Principles | free |  | 0.00 |", "| Rules | 0.25 each | 16 | 4.00 |",
         "| Special cases | 1 each | 1 | 1.00 |", "| Unnatural wording | varies |  | 0.50 |"]
