@@ -14,8 +14,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from climb import Climb
-from common import Task, joined, load_config, priced, total_words
+from common import joined, load_config, priced, total_words
 from llm import SpendLimit
+from task import Task
 
 
 def draw(search, seed, start_words, free_words=None):

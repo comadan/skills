@@ -6,10 +6,11 @@ Each setting goes in the overrides file, with the same structure as `config.json
 
 - **Another model**: set its `id` and `effort` under `models`, and add its price to `usd_per_million_tokens`, which the budget relies on.
 - **Tuner on a Claude plan**: set the tuner's `route` to `claude_cli`. Its calls do not count toward the budget.
+- **Speed** (`workers`, 16 by default): how many classifier calls run at once. Lower it if you hit rate limits.
 
 ## Penalties
 
-`weights` holds the price of each penalty. A weight of 0 turns it off. The perplexity penalty needs `torch` and `transformers`, and downloads GPT-2 Large.
+`weights` holds the price of each penalty. A weight of 0 turns it off. The perplexity penalty needs `torch` and `transformers`, and downloads GPT-2 Large. Set `perplexity_model` to use another Hugging Face model.
 
 - **Free length** (`free_words`, recommended): words that cost nothing, so a short prompt can grow. Suggest a reasonable length for the task, or ask. The default is 200, or the starting length if that is longer. Set it to 0 to turn it off.
 - **Judge passes** (`judge_passes`, 5 by default): the judge's counts vary, so it reads each prompt this many times, and the pass with the median price is used. Keep it odd. Fewer passes cost less but make the instruction prices noisier.
@@ -19,8 +20,10 @@ Each setting goes in the overrides file, with the same structure as `config.json
 ## Steps
 
 - **Edits per step** (`edits_per_step`, 4 by default): each edit is scored on `block_size` examples, and only the best on the whole training set. More edits cost more and give lucky ones more chances. With long prompts, raise the tuner's `max_tokens`, because one answer holds every version.
+- **Confirmation** (`confirm_wins`, on by default): an edit that wins is scored a second time, with the current prompt, before it is kept. Turning it off costs less but lets lucky edits through.
 - **Diagnosis** (`failures_diagnosed`, 50 by default): how many failures the tuner sorts by cause each time the prompts change. Set it to 0 to skip that call.
 - **History**: the tuner sees every edit tried so far, with how each one moved the score. For those tried on the current prompts, it also sees up to `changes_shown` (3) answers that each fixed and as many that it broke.
+- **Advice** (`advice`): your own guidance for the tuner, added to its instructions.
 - **Examples** (`failures_shown`, `successes_shown`): how many the tuner reads in each step. Every list stops at about `max_example_tokens` tokens, so long inputs mean fewer examples, and a history that does not fit loses its oldest details, then its oldest rejected edits.
 
 ## When a run stops

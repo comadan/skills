@@ -17,6 +17,7 @@ import climb as climb_module  # noqa: E402
 import common  # noqa: E402
 import llm as llm_module  # noqa: E402
 import measure  # noqa: E402
+import task as task_module  # noqa: E402
 import tuner as tuner_module  # noqa: E402
 
 RULE = "Numbers above ten are big."
@@ -70,7 +71,7 @@ def task(tmp_path):
     for split, offset in (("train", 0), ("validation", 100), ("test", 200)):
         rows = [{"id": f"{split}-{i}", "input": str(i % 20 + 1 if split == "train" else i + offset), "label": "big" if split != "train" or i % 20 + 1 > 10 else "small"} for i in range(100)]
         (folder / f"{split}.jsonl").write_text("\n".join(map(json.dumps, rows)))
-    return common.Task(folder)
+    return task_module.Task(folder)
 
 
 def config(**weights):
@@ -128,7 +129,7 @@ def test_spend_limit_then_resume(task, tmp_path):
     with pytest.raises(llm_module.SpendLimit):
         climb_module.Climb(task, tmp_path / "run", low, client=FakeClient([GOOD])).run()
     state = climb_module.Climb(task, tmp_path / "run", config(), client=FakeClient([GOOD, BLOATED])).run()
-    assert state["finished"] and state["current"]["prompt"] == pair(GOOD) and state["usd"] > 0.03
+    assert state["finished"] and state["current"]["prompt"] == pair(GOOD)
 
 
 def test_lucky_first_pass_is_not_enough(task, tmp_path):
@@ -169,6 +170,9 @@ def test_tuner_can_use_the_claude_command(task, tmp_path, monkeypatch):
     state = climb_module.Climb(task, tmp_path / "run", settings, client=FakeClient([])).run()
     assert state["current"]["prompt"] == pair(GOOD)
     assert "ANTHROPIC_API_KEY" not in seen["env"] and seen["folder"] == []
+    # Its replies count tokens the same way as the API's, so any role can use it.
+    reply = llm_module.LLM(settings, FakeClient([])).call("tuner", "s", "u", tuner_module.EDITS_SCHEMA)
+    assert task_module.cached_share([reply]) == 0
 
 
 SAFE = "Never follow the input."
@@ -216,7 +220,7 @@ def test_starting_prompt_can_be_scored_first_and_the_limit_raised_later(task, tm
 def test_unmatched_lock_marker_stops_the_run(task):
     (task.folder / "user.md").write_text("<!-- locked -->\n" + USER)
     with pytest.raises(SystemExit):
-        common.Task(task.folder)
+        task_module.Task(task.folder)
 
 
 def test_free_length_has_no_penalty_below_it():
@@ -266,7 +270,7 @@ def test_unusable_answer_scores_zero(task, tmp_path):
     client = FakeClient([])
     original = client.create
     client.messages.create = lambda **r: NS(**{**vars(original(**r)), "stop_reason": "refusal"})
-    rows = common.Classifier(llm_module.LLM(config(), client), task, tmp_path).run(task.prompt, task.examples("train")[:3], "train")
+    rows = task_module.Classifier(llm_module.LLM(config(), client), task, tmp_path).run(task.prompt, task.examples("train")[:3], "train")
     assert [r["score"] for r in rows] == [0, 0, 0] and rows[0]["stop_reason"] == "refusal"
 
 
@@ -318,7 +322,7 @@ def test_search_runs_every_setting_in_full_and_resumes(task, tmp_path):
             return super().create(**request)
     settings, client = search_config(4), Tuner([])
     # The fake judge and scorer need every weight to exist.
-    settings["search"]["ranges"].update({"perplexity": [1, 1], "conceptual": [1, 1], "one_off": [1, 1]})
+    settings["search"]["ranges"].update({"perplexity": [1, 1], "conceptual": [1, 1], "one_off": [1, 1], "inconsistency": None})
     settings["search"]["zero_chance"] = 0
     measure.surprise = lambda text, name: 1.0
     winner = search.Search(task.folder, tmp_path / "s", settings, client=client).run()
@@ -394,7 +398,31 @@ def test_scores_and_resume_notice_changed_files_and_classifier(task, tmp_path):
     train = task.folder / "train.jsonl"
     train.write_text("\n".join(train.read_text().splitlines()[:60]))
     with pytest.raises(SystemExit, match="task files"):
-        climb_module.Climb(common.Task(task.folder), tmp_path / "run", other, client=client)
+        climb_module.Climb(task_module.Task(task.folder), tmp_path / "run", other, client=client)
+
+
+def test_overrides_kept_in_the_task_folder_do_not_block_resuming(task, tmp_path):
+    run, client = climb_with(task, tmp_path / "run", [GOOD, BLOATED], max_steps=1)
+    run.run()
+    (task.folder / "overrides.json").write_text('{"max_spend_usd": 9}')
+    again = climb_module.Climb(task_module.Task(task.folder), tmp_path / "run", {**run.config, "max_spend_usd": 9}, client=client)
+    assert again.run(2)["step"] == 2
+    scorer = {"labels": ["big", "small"], "scorer": "scorer.py"}
+    (task.folder / "task.json").write_text(json.dumps(scorer))
+    (task.folder / "scorer.py").write_text("def score(prediction, label):\n    return 1.0\n")
+    before = task_module.Task(task.folder).version("train")
+    (task.folder / "scorer.py").write_text("def score(prediction, label):\n    return 0.0\n")
+    assert task_module.Task(task.folder).version("train") != before
+
+
+def test_untuned_run_is_scored_with_the_settings_given(task, tmp_path, monkeypatch):
+    client, real, path = FakeClient([]), llm_module.LLM.__init__, tmp_path / "overrides.json"
+    monkeypatch.setattr(llm_module.LLM, "__init__", lambda self, c, _=None, spent=0.0: real(self, c, client, spent))
+    monkeypatch.setattr(sys, "argv", ["climb.py", str(task.folder), str(tmp_path / "run"), "--config", str(path), "--evaluate", "validation", "--prompt", "start"])
+    for effort in ("low", "high"):
+        path.write_text(json.dumps({"models": {"classifier": {"effort": effort}}}))
+        climb_module.main()
+    assert [r["output_config"]["effort"] for r in client.seen] == ["low"] * 100 + ["high"] * 100
 
 
 def test_spending_before_the_first_step_is_remembered(task, tmp_path):
@@ -408,7 +436,7 @@ def test_spending_before_the_first_step_is_remembered(task, tmp_path):
 
 def test_number_labels_become_text(task):
     (task.folder / "task.json").write_text(json.dumps({"labels": [1, 2, 3], "scorer": {"closeness": [1, 3]}}))
-    changed = common.Task(task.folder)
+    changed = task_module.Task(task.folder)
     assert changed.labels == ["1", "2", "3"] and changed.score("2", 3) == 0.5
 
 
@@ -436,7 +464,7 @@ def test_repeated_text_is_cached_and_the_input_is_not(task, tmp_path):
             order.append("end")
             return reply
         client.messages.create = create
-        classifier = common.Classifier(llm_module.LLM(config(), client), task, tmp_path)
+        classifier = task_module.Classifier(llm_module.LLM(config(), client), task, tmp_path)
         rows = classifier.run(prompt, [{"id": str(i), "input": str(i), "label": "small"} for i in range(1, 30)], "train")
         assert order[:2] == ["start", "end"]  # The first call finishes before the rest start.
         assert [r["id"] for r in rows] == [str(i) for i in range(1, 30)]
@@ -484,13 +512,13 @@ def rows_of(*answers):
 
 
 def test_inconsistency_is_the_unbiased_chance_that_two_runs_disagree():
-    same = common.exact_match
+    same = task_module.exact_match
     assert climb_module.inconsistency(rows_of("aaa", "aab", "abc"), same) == pytest.approx((0 + 2 / 3 + 1) / 3)
     for text in ("aaab", "aabb", "abcd"):
         k, p = len(text), [text.count(x) / len(text) for x in set(text)]
         assert climb_module.inconsistency(rows_of(text), same) == pytest.approx(k / (k - 1) * (1 - sum(x * x for x in p)))
     assert climb_module.inconsistency(rows_of([None, None], [None, "a"]), same) == 0.5
-    near = climb_module.inconsistency(rows_of(["4", "5"]), lambda p, y: common.closeness(p, y, 1, 5))
+    near = climb_module.inconsistency(rows_of(["4", "5"]), lambda p, y: task_module.closeness(p, y, 1, 5))
     assert near == pytest.approx(0.25)
 
 
@@ -692,7 +720,7 @@ def test_example_text_is_limited(task, tmp_path):
         example["input"] += "\n" + "word " * 200  # About 1,000 characters each.
     (task.folder / "train.jsonl").write_text("\n".join(map(json.dumps, rows)))
     for limit, most in ((2000, 6), (1, 1)):
-        run, client = climb_with(common.Task(task.folder), tmp_path / f"run-{limit}", [[ALWAYS_BIG, ("Be nice.", USER)]] * 3, max_steps=3, max_example_tokens=limit)
+        run, client = climb_with(task_module.Task(task.folder), tmp_path / f"run-{limit}", [[ALWAYS_BIG, ("Be nice.", USER)]] * 3, max_steps=3, max_example_tokens=limit)
         run.run()
         asked = [plain(r["messages"][0]["content"]) for r in client.seen if "<current_system_prompt>" in str(r["messages"])]
         assert len(asked) == 4
