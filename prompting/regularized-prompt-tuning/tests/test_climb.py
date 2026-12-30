@@ -113,7 +113,7 @@ def test_bad_edit_stops_early(task, tmp_path):
 def test_tuner_sees_training_reasoning_only(task, tmp_path):
     client = FakeClient([GOOD, BLOATED])
     climb_module.Climb(task, tmp_path / "run", config(), client=client).run()
-    tuner = [r["messages"][0]["content"] for r in client.seen if "<current_cost>" in plain(r["messages"][0]["content"])]
+    tuner = [r["messages"][0]["content"] for r in client.seen if "<current_score>" in plain(r["messages"][0]["content"])]
     assert "REASON" in tuner[0] and "<input>1" in tuner[0]
     held_out = {f"<input>{n}</input>" for n in range(100, 300)}
     assert not any(h in t for t in tuner for h in held_out)
@@ -252,7 +252,7 @@ def test_edits_that_break_slots_are_never_scored(task, tmp_path, user):
     climb_module.Climb(task, tmp_path / "run", config(), client=client).run()
     steps = common.read_jsonl(tmp_path / "run/steps.jsonl")
     assert [s["decision"] for s in steps] == ["start", "unusable", "kept"]
-    tuner = [r["messages"][0]["content"] for r in client.seen if "<current_cost>" in plain(r["messages"][0]["content"])]
+    tuner = [r["messages"][0]["content"] for r in client.seen if "<current_score>" in plain(r["messages"][0]["content"])]
     assert "Not scored" in tuner[1]
 
 
@@ -564,8 +564,8 @@ def test_tuner_remembers_the_last_steps_across_accepted_edits(task, tmp_path):
     run.run()
     shown = [a.split("<rejected_edits>\n")[1].split("\n</rejected_edits>")[0] for a in tuner_calls(client)]
     assert shown[0] == "None"
-    assert shown[2].count("Tried on the current prompts: edit") == 3 and "before the last" not in shown[2]
-    before, now = "Tried before the last accepted edit: edit", "Tried on the current prompts: edit"
+    assert shown[2].count("Rejected: edit") == 3 and "before the last" not in shown[2]
+    before, now = "Rejected before the last accepted edit: edit", "Rejected: edit"
     order = [line.removeprefix("- ") for line in shown[4].splitlines() if line.startswith("- ")]  # Newest first.
     assert order[:2] == [f"{now} 5;", f"{before} 3;"] and sorted(order[2:]) == [f"{before} 1;", f"{before} 2;"]
     assert [i for i in range(1, 8) if f"edit {i};" in shown[5]] == [3, 5, 6]  # Step 1 is over 4 steps ago.
@@ -575,9 +575,9 @@ def test_tuner_sees_what_a_rejected_edit_fixed_and_broke(task, tmp_path):
     run, client = climb_with(task, tmp_path / "run", [ALWAYS_BIG, ALWAYS_BIG], block_size=100)
     run.run()
     second = tuner_calls(client)[1]
-    assert "On 100 examples, the cost went from 50.00 to 50.00." in second
-    assert "Fixed 50 (50 times: correct answer big, model's answer small)." in second
-    assert "Broke 50 (50 times: correct answer small, model's answer big)." in second
+    assert "Score 50.00 to 50.00 on 100 examples. Fixed" in second
+    assert ("Fixed 50 answers (50 times: correct answer big, model's answer small), "
+            "broke 50 (50 times: correct answer small, model's answer big).") in second
     assert second.count("  Fixed: <input>") == second.count("  Broke: <input>") == 3
     assert "Correct answer: big. Before: small. After: big." in second
 
@@ -585,7 +585,7 @@ def test_tuner_sees_what_a_rejected_edit_fixed_and_broke(task, tmp_path):
 def test_tuner_sees_which_part_of_the_cost_sank_an_edit(task, tmp_path):
     run, client = climb_with(task, tmp_path / "run", [GOOD, BLOATED, BLOATED], dict(length=0, specific=0, one_off=1), max_steps=3)
     run.run()
-    assert "the cost went from 0.00 to 1.00 (one-off 0.00 to 1.00). Fixed 0. Broke 0." in tuner_calls(client)[2]
+    assert " examples: accuracy +0.00, complexity +1.00. Fixed 0 answers, broke 0." in tuner_calls(client)[2]
 
 
 def test_answers_that_vary_anyway_are_not_counted_as_changed(task):
@@ -595,7 +595,7 @@ def test_answers_that_vary_anyway_are_not_counted_as_changed(task):
     current = {"penalties": {}, "rows": [None, row("a", "a", "b"), row("a", "b", "b"), row("a", "a", "a"), row("a", None)]}
     result = {"penalties": {}, "score": 0, "cost": 1, "rows": [row("a", "a"), row("a", "a"), row("a", "b"), row("a", "a")]}
     summary, examples = tuner_module.what_changed(result, current, train, [1, 2, 3, 4], task, 3)
-    assert "Fixed 2 (" in summary and "Broke 1 (" in summary
+    assert "Fixed 2 answers (" in summary and "broke 1 (" in summary and " on 4 examples" in summary
     assert [e.split("</input>")[0] for e in examples] == ["Fixed: <input>input 2", "Fixed: <input>input 4", "Broke: <input>input 3"]
 
 
@@ -613,8 +613,8 @@ def test_best_of_several_edits_is_scored_on_everything(task, tmp_path):
     assert calls[common.prompt_id(pair(GOOD))] == 220  # A block to choose it, then two passes that decide.
     second = tuner_calls(client)[1]
     assert "Return 4 different edits." in second and "Another edit did better." in second and "the same as another edit" in second
-    # GOOD is right on every example, so the cost before must be 0 on whichever block was used.
-    assert [r["result"].split("the cost went from ")[1][:4] for r in state["rejections"] if not r["earlier"]] == ["0.00"] * 2
+    # GOOD is right on every example, so the score before must be 100 on whichever block was used.
+    assert [r["result"][:13] for r in state["rejections"] if not r["earlier"]] == ["Score 100.00 "] * 2
 
 
 def test_lucky_block_does_not_count_for_the_winner(task, tmp_path):
@@ -653,7 +653,7 @@ def test_sizes_can_be_turned_down(task, tmp_path):
     run, client = climb_with(task, tmp_path / "run", [ALWAYS_BIG, GOOD], failures_diagnosed=0, edits_per_step=1, changes_shown=0)
     assert run.run()["current"]["score"] == 1
     second = tuner_calls(client)[1]
-    assert "Broke" in second and "Broke: <input>" not in second and second.count("Example\n<input>") == 12
+    assert "broke" in second and "Broke: <input>" not in second and second.count("Example\n<input>") == 12
     assert not any("Work out why" in plain(r["system"]) for r in client.seen)
 
 
@@ -766,3 +766,49 @@ def test_losing_streak_stops_a_run_only_when_asked(task, tmp_path):
     assert run.run()["current"]["score"] == 1
     run, _ = climb_with(task, tmp_path / "short", [*poor, GOOD], max_steps=7, max_rejections_in_a_row=2)
     assert run.run()["step"] == 2
+
+
+def explained(**weights):
+    return tuner_module.explain_score({**dict.fromkeys(common.load_config()["weights"], 0), **weights})
+
+
+def test_tuner_reads_a_score_made_of_the_prices_in_use():
+    def items(text):
+        return [line for line in text.splitlines() if line.startswith("- ")]
+    default = explained(**common.load_config()["weights"])
+    assert default.startswith("Complexity has a cost. Raise the score, which is computed as follows:\n\nscore = accuracy (%) − complexity\n\nComplexity is the sum of:")
+    assert items(default) == [
+        "- Length: words beyond a free allowance", "- Principles: guide judgment on most inputs, and are free", "- Rules: each concrete rule or definition",
+        "- Special cases: each exception or rule for an unusual input, which costs the most", "- Unnatural wording: a small extra cost"]
+    assert explained() == "Raise the score, which is the accuracy (%). An edit is kept only if the score rises."
+    assert items(explained(length=3)) == ["- Length: words beyond a free allowance"]
+    assert items(explained(conceptual=0.5, one_off=0.2)) == [
+        "- Principles: guide judgment on most inputs", "- Special cases: each exception or rule for an unusual input"]
+    alone = explained(inconsistency=1)
+    assert "score = accuracy (%) − inconsistency\n" in alone and "omplexity" not in alone
+
+
+def shown(weights, penalties, **settings):
+    state = {"score": 0.77, "cost": 23 + sum(penalties.values()), "penalties": penalties, "prompt": {"system": "a b", "user": "c"},
+             "measured": {"words": 260, "conceptual": 3, "specific": 16, "one_off": 1}}
+    return tuner_module.show_score(state, common.load_config({"weights": weights, **settings}), {"words": 90}).splitlines()
+
+
+def test_current_score_shows_each_price_and_cost():
+    heading = ["", "| Complexity | Price | This prompt | Cost |", "|---|---|---|---|"]
+    assert shown({}, {"length": 1.0, "perplexity": 0.5, "specific": 4.0, "one_off": 1.0}) == [
+        "Score: 70.50 = 77.00 accuracy − 6.50 complexity", *heading,
+        "| Length | 5 per 300 words, after the first 200 | 260 words | 1.00 |", "| Principles | free |  | 0.00 |", "| Rules | 0.25 each | 16 | 4.00 |",
+        "| Special cases | 1 each | 1 | 1.00 |", "| Unnatural wording | small |  | 0.50 |"]
+    zero = dict.fromkeys(common.load_config()["weights"], 0)
+    assert shown(zero, {}) == ["Score: 77.00"]
+    assert shown({**zero, "length": 3, "inconsistency": 0.5}, {"length": 0.6, "inconsistency": 1.5}, max_words=400) == [
+        "Score: 74.90 = 77.00 accuracy − 0.60 complexity − 1.50 inconsistency", *heading, "| Length | 3 per 300 words, after the first 200 | 260 words | 0.60 |",
+        "", "Inconsistency costs 0.5 for each 1% chance of a different answer.", "", "Hard limit: 400 words, locked sections included. The prompts now have 3."]
+
+
+def test_score_change_shows_what_sank_an_edit():
+    change = tuner_module.score_change
+    assert change((0.77, {"specific": 6.5}), (0.775, {"specific": 7.5}), 400) == "Score 70.50 to 70.00 on 400 examples: accuracy +0.50, complexity +1.00."
+    assert change((0.77, {}), (0.765, {}), 100) == "Score 77.00 to 76.50 on 100 examples."
+    assert change((0.8, {"one_off": 1, "inconsistency": 2}), (0.7, {"one_off": 3}), 100) == "Score 77.00 to 67.00 on 100 examples: accuracy -10.00, complexity +2.00."

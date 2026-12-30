@@ -6,9 +6,9 @@
 {{USER}}
 </current_user_prompt>
 
-<current_cost>
-{{COST}}
-</current_cost>
+<current_score>
+{{SCORE}}
+</current_score>
 
 <failures>
 {{FAILURES}}
@@ -24,4 +24,4 @@
 
 Prefer the causes behind the most failures, unless the rejected edits show that a cause is hard to fix. If a rejected edit fixed many answers but broke others, consider a new version that keeps the gains and avoids the losses. A few answers change by chance.
 
-Return {{COUNT}} different edits. Do not repeat an edit that was tried on the current prompts. Retry one from before the last accepted edit only if a later change gives it a better chance. Give each edit's pattern, change and both complete prompts, with every slot and locked section kept.
+Return {{COUNT}} different edits. Do not repeat a rejected edit. Retry one from before the last accepted edit only if a later change gives it a better chance. Give each edit's pattern, change and both complete prompts, with every slot and locked section kept.
