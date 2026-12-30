@@ -584,7 +584,7 @@ def climb_with(task, folder, edits, weights=FREE, **settings):
     return climb_module.Climb(task, folder, {**config(**weights), **settings}, client=client), client
 
 
-def test_tuner_sees_every_edit_in_order(task, tmp_path):
+def test_tuner_sees_the_edits_tried_in_order(task, tmp_path):
     run, client = climb_with(task, tmp_path / "run", [ALWAYS_BIG, GOOD, BLOATED, BLOATED], max_steps=4)
     run.run()
     shown = [a.split("<edits_tried>\n")[1].split("\n</edits_tried>")[0] for a in tuner_calls(client)]
@@ -597,11 +597,19 @@ def test_tuner_sees_every_edit_in_order(task, tmp_path):
 
 def test_long_history_loses_its_oldest_rejected_edits():
     tried = [{"step": n, "outcome": "accepted" if n in (1, 4) else "rejected", "change": "x" * 270, "result": "", "details": []} for n in range(1, 7)]
-    text = tuner_module.show_history(tried, tokens=300)
+    text = tuner_module.show_history(tried, 0, tokens=300)
     assert [line.split(",")[0] for line in text.splitlines() if line.startswith("- ")] == ["- Step 1", "- Step 4", "- Step 5", "- Step 6"]
     # Long inputs cost an edit its details, not its place.
     tried[-1]["details"] = ["y" * 5000]
-    assert tuner_module.show_history(tried, tokens=300) == text
+    assert tuner_module.show_history(tried, 0, tokens=300) == text
+
+
+def test_old_rejected_edits_are_left_out(task, tmp_path):
+    run, client = climb_with(task, tmp_path / "run", [ALWAYS_BIG, GOOD, *[BLOATED] * 4], max_steps=6, steps_remembered=2)
+    run.run()
+    last = tuner_calls(client)[-1].split("<edits_tried>\n")[1]
+    assert [line.split(":")[0] for line in last.splitlines() if line.startswith("- Step")] == [
+        "- Step 2, accepted", "- Step 4, rejected", "- Step 5, rejected"]
 
 
 def test_tuner_sees_what_a_rejected_edit_fixed_and_broke(task, tmp_path):
