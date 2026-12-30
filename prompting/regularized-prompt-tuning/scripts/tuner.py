@@ -59,8 +59,6 @@ def explain_score(weights):
     if inconsistency:
         parts.append("Inconsistency is the price of the chance that two runs on the same input give different answers.")
     parts.append("The current score lists the prices. An edit is kept only if the score rises.")
-    if kinds and not weights["conceptual"]:
-        parts[-1] += " Before adding a rule, ask what the prompt has failed to explain, and explain that instead."
     return "\n\n".join(parts)
 
 

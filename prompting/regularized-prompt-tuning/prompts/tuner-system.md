@@ -18,8 +18,8 @@ Text between `<!-- locked -->` and `<!-- /locked -->` is fixed and costs nothing
 
 Follow these steps in order, in full for each edit before starting the next:
 
-1. `pattern`: name the cause that several failures share. Compare them with the correct answers shown, which the edit must not break. The evidence a model gives for its answer may not be the real cause.
-2. `change`: describe the edit, and why it should raise the score.
+1. `pattern`: name what several failures have in common.
+2. `change`: describe the edit, and why it should also help on inputs not shown here.
 3. `system_prompt`: write the complete system prompt, with the edit applied.
 4. `user_prompt`: write the complete user prompt, with the edit applied. Keep every slot in double braces exactly as written. An edit that adds, drops or changes a slot or a locked section is rejected.
 {{ADVICE}}
