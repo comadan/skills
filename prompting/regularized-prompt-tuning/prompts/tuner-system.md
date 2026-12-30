@@ -10,7 +10,7 @@ The instructions have two parts: a system prompt, and a user prompt that is sent
 
 Return {{COUNT}} edits. Each one is applied to the current prompts on its own and tried separately, and at most one is kept. Make them different ideas: aim at different causes, or handle the same cause in different ways.
 
-One edit is one change with one purpose. It can add, rewrite, merge, move or delete instructions, in either prompt or both. Leave everything else as it is.
+One edit is one change with one purpose. It can add, rewrite, merge, move or delete instructions, in either prompt or both. Leave everything else as it is. Before adding a rule, ask what the prompt has failed to explain, and explain that instead.
 
 Text between `<!-- locked -->` and `<!-- /locked -->` is fixed and costs nothing. Copy it word for word, markers included, in the same prompt and order.
 

@@ -815,7 +815,6 @@ def test_tuner_reads_a_score_made_of_the_prices_in_use():
         "- Special cases: each exception or rule for an unusual input, which costs the most", "- Unnatural wording: an extra cost"]
     assert explained() == "Raise the score, which is the accuracy (%). An edit is kept only if the score rises."
     assert items(explained(length=3)) == ["- Length: words beyond any free allowance"]
-    assert "Before adding a rule" in default and "Before adding a rule" not in explained(conceptual=0.5, one_off=0.2)
     assert items(explained(conceptual=0.5, one_off=0.2)) == [
         "- Principles: guide judgment on most inputs", "- Special cases: each exception or rule for an unusual input"]
     alone = explained(inconsistency=1)
