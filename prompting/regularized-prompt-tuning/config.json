@@ -19,7 +19,7 @@
   "free_words": null,
   "max_words": null,
   "perplexity_model": "openai-community/gpt2-large",
-  "max_steps": 15,
+  "max_steps": 20,
   "max_rejections_in_a_row": null,
   "patience": 5,
   "confirm_wins": true,
