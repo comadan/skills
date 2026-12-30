@@ -232,8 +232,3 @@ def answers(row):
 
 def mean_score(rows):
     return sum(r["score"] for r in rows) / len(rows)
-
-
-def points(score, penalties):
-    """The parts of the cost. They add up to the total."""
-    return {"wrong answers": 100 * (1 - score), **penalties}

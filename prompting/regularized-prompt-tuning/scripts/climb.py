@@ -16,7 +16,7 @@ import random
 import statistics
 from pathlib import Path
 
-from common import (Classifier, Task, answers, append_jsonl, cached_share, digest, joined, load_config, mean_score, points, priced,
+from common import (Classifier, Task, answers, append_jsonl, cached_share, digest, joined, load_config, mean_score, priced,
                     prompt_id, read_prompt, skill_version, total_words, write_prompt)
 from llm import LLM, SpendLimit
 from measure import Measurer, penalties
@@ -97,7 +97,7 @@ class Climb:
         if self.price and passes > 1:  # One pass can't show it, so the cost is then a lower bound.
             parts["inconsistency"] = self.price * 100 * inconsistency(rows, self.task.score)
         return {"prompt": prompt, "score": score, "penalties": parts, "measured": measured,
-                "cost": sum(points(score, parts).values()), "rows": rows, "passes": passes}
+                "cost": 100 * (1 - score) + sum(parts.values()), "rows": rows, "passes": passes}
 
     def begin(self, train):
         prompt, limit = self.task.prompt, self.config["max_words"]
@@ -105,7 +105,7 @@ class Climb:
             raise SystemExit(f"The starting prompts have {total_words(prompt)} words, over the max_words limit of {limit}.")
         measured = self.measure(joined(prompt, priced))
         current = self.scored(prompt, self.classifier.run(prompt, train, "train"), measured)
-        self.state = {"step": 0, "rejected_in_a_row": 0, "rejections": [], "diagnosis": None, "validation": [], "start": measured,
+        self.state = {"step": 0, "rejected_in_a_row": 0, "tried": [], "diagnosis": None, "validation": [], "start": measured,
                       "current": current, "finished": False, "usd": 0.0}
         while current["passes"] < self.repeats:
             current = self.rescored(current, train)
@@ -126,10 +126,10 @@ class Climb:
     def log_unusable(self, problem):
         append_jsonl(self.dir / "steps.jsonl", [{"step": self.state["step"] + 1, "decision": "unusable", "problem": problem, "usd": self.llm.spent}])
 
-    def reject(self, edit, result, examples=()):
-        """Remember a rejected edit, for the tuner to see."""
-        self.state["rejections"].append({"step": self.state["step"] + 1, "earlier": False, "change": edit["change"],
-                                         "result": result, "examples": examples})
+    def remember(self, edit, outcome, result, details=()):
+        """Keep a tried edit for the tuner to see."""
+        self.state["tried"].append({"step": self.state["step"] + 1, "outcome": outcome, "change": edit["change"],
+                                    "result": result, "details": details})
 
     def problem(self, prompt, others):
         """Why an edited prompt can't be scored, or None."""
@@ -152,7 +152,7 @@ class Climb:
             problem = self.problem(prompt, [e["prompt"] for e in kept])
             if problem:
                 self.log_unusable(problem)
-                self.reject(edit, f"Not scored: {problem}.")
+                self.remember(edit, "rejected", f"Not scored: {problem}.")
             else:
                 kept.append({**edit, "prompt": prompt})
         return kept
@@ -166,8 +166,8 @@ class Climb:
         (best, _), *others = sorted(results, key=lambda r: r[1]["cost"])
         for edit, result in others:
             self.log("not chosen", result, edit)
-            summary, _ = what_changed(result, self.state["current"], train, block, self.task, 0)
-            self.reject(edit, f"{summary} Another edit did better.")
+            summary, details = what_changed(result, self.state["current"], train, block, self.task, 0)
+            self.remember(edit, "rejected", f"{summary} Another edit did better.", details)
         return best
 
     def try_prompt(self, prompt, train):
@@ -200,10 +200,10 @@ class Climb:
             result = self.rescored(result, train)
         kept = better()
         self.log("kept" if kept else "rejected", result, edit, passes=result["passes"], against=current["cost"])
+        self.remember(edit, "accepted" if kept else "rejected",
+                      *what_changed(result, current, train, range(len(result["rows"])), self.task, self.config["changes_shown"]))
         if kept:
-            self.state.update(current=result, diagnosis=None)
-        else:
-            self.reject(edit, *what_changed(result, current, train, range(len(result["rows"])), self.task, self.config["changes_shown"]))
+            self.state.update(current=result, diagnosis=None, tried=[{**t, "details": []} for t in self.state["tried"]])
         return kept
 
     def step(self, train):
@@ -214,8 +214,6 @@ class Climb:
         kept = any([self.try_edit(edit, train) for edit in edits])
         state["step"] += 1
         state["rejected_in_a_row"] = 0 if kept else state["rejected_in_a_row"] + 1
-        state["rejections"] = [{**r, "earlier": r["earlier"] or kept} for r in state["rejections"]
-                               if r["step"] > state["step"] - self.config["steps_remembered"]]
         self.save()
 
     def validate(self):
