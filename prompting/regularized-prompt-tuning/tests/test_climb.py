@@ -793,12 +793,12 @@ def test_validation_cut_off_after_a_kept_edit_is_finished_on_resume(task, tmp_pa
     assert [v["validation"] for v in run.run()["validation"]] == [0, 1]
 
 
-def test_losing_streak_stops_a_run_only_when_asked(task, tmp_path):
-    poor = [(f"Be nice {n}.", USER) for n in range(6)]
-    run, _ = climb_with(task, tmp_path / "run", [*poor, GOOD], max_steps=7)
+def test_losing_streak_stops_a_run_unless_turned_off(task, tmp_path):
+    edits = [*((f"Be nice {n}.", USER) for n in range(10)), GOOD]
+    run, _ = climb_with(task, tmp_path / "run", edits, max_steps=11)
+    assert run.run()["step"] == 10
+    run, _ = climb_with(task, tmp_path / "off", edits, max_steps=11, max_rejections_in_a_row=0)
     assert run.run()["current"]["score"] == 1
-    run, _ = climb_with(task, tmp_path / "short", [*poor, GOOD], max_steps=7, max_rejections_in_a_row=2)
-    assert run.run()["step"] == 2
 
 
 def explained(**weights):
