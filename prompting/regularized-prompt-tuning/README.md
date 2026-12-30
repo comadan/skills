@@ -55,7 +55,7 @@ flowchart TB
   validation -->|"settings with the best score"| test["Score on test data, once"]
 ```
 
-The tuner also sees the edits rejected in the last 15 steps, with the answers each one fixed and broke, so that it can repair a good idea instead of repeating a bad one.
+The tuner also sees every edit tried so far, accepted or rejected, with how it moved the score and how many answers it fixed and broke, so that it can build on what worked and not repeat what failed.
 
 Without a search, the inner loop runs once, first with every weight at 0, and again with the default weights if that run overfits.
 

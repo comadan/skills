@@ -18,9 +18,11 @@
 {{SUCCESSES}}
 </correct_answers>
 
-<rejected_edits>
-{{REJECTED}}
-</rejected_edits>
+<edits_tried>
+{{TRIED}}
+</edits_tried>
+
+The edits tried are in order. Those after the last accepted edit were tried on the current prompts, and the others on earlier ones.
 
 Prefer the causes behind the most failures, unless the rejected edits show that a cause is hard to fix. If a rejected edit fixed many answers but broke others, consider a new version that keeps the gains and avoids the losses. A few answers change by chance.
 

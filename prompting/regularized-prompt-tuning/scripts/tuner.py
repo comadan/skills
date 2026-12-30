@@ -126,8 +126,8 @@ def spread(wrong, pick):
 
 
 def what_changed(result, current, train, indexes, task, size):
-    """What an edit did on the examples it was scored on: a summary, and up to `size` answers it fixed and
-    as many it broke.
+    """What an edit did on the examples it was scored on: a one-line result, then details, which are the
+    most common types of answers it fixed and broke, and up to `size` examples of each.
 
     Where a prompt ran several times, an answer counts only if every run is better (or worse) than
     every run of the other prompt. That leaves out answers which vary anyway.
@@ -136,29 +136,32 @@ def what_changed(result, current, train, indexes, task, size):
         scores = [0.0 if a is None else task.score(a, row["label"]) for a in answers(row)]
         return min(scores), max(scores)
     old_rows = [current["rows"][i] for i in indexes]
-    changed = {"Fixed": [], "broke": []}
+    changed = {"Fixed": [], "Broke": []}
     for i, new, old in zip(indexes, result["rows"], old_rows):
         (new_low, new_high), (old_low, old_high) = span(new), span(old)
         if new_low > old_high or new_high < old_low:
-            kind, wrong = ("Fixed", old) if new_low > old_high else ("broke", new)
+            kind, wrong = ("Fixed", old) if new_low > old_high else ("Broke", new)
             changed[kind].append(((new["label"], wrong["prediction"]),
-                                  f"{kind.capitalize()}: <input>{train[i]['input']}</input> Correct answer: {new['label']}. "
+                                  f"{kind}: <input>{train[i]['input']}</input> Correct answer: {new['label']}. "
                                   f"Before: {old['prediction'] or 'none'}. After: {new['prediction'] or 'none'}."))
-    counts = []
+    moved = score_change((mean_score(old_rows), current["penalties"]), (result["score"], result["penalties"]), len(indexes))
+    details = []
     for kind, items in changed.items():
-        types = count_types([t for t, _ in items], 2) if task.labels else []
-        counts.append(f"{kind} {len(items)}{'' if counts else ' answers'}" + (f" ({'; '.join(types)})" if types else ""))
-    summary = score_change((mean_score(old_rows), current["penalties"]), (result["score"], result["penalties"]), len(indexes))
-    return f"{summary} {', '.join(counts)}.", [text for items in changed.values() for _, text in items[:size]]
+        if items and task.labels:
+            details.append(f"{kind} most often: {'; '.join(count_types([t for t, _ in items], 2))}.")
+        details += [text for _, text in items[:size]]
+    return f"{moved} Fixed {len(changed['Fixed'])} answers, broke {len(changed['Broke'])}.", details
 
 
-def show_rejections(rejections, tokens):
-    """Rejected edits, newest first. The oldest are left out if they don't fit."""
-    texts = []
-    for r in reversed(rejections):
-        when = "Rejected before the last accepted edit" if r["earlier"] else "Rejected"
-        texts.append("\n".join([f"- {when}: {r['change']}", f"  {r['result']}", *(f"  {e}" for e in r["examples"] if not r["earlier"])]))
-    return "\n".join(fit(texts, tokens)) or "None"
+def show_history(tried, tokens):
+    """Every edit tried, in order. If they don't all fit, the oldest rejected ones are left out."""
+    texts, left = [], 3 * tokens
+    for edit in reversed(tried):
+        text = "\n  ".join([f"- Step {edit['step']}, {edit['outcome']}: {edit['change']}", edit["result"], *edit["details"]])
+        left -= len(text)
+        if left >= 0 or edit["outcome"] == "accepted":
+            texts.append(text)
+    return "\n".join(reversed(texts)) or "None"
 
 
 class Tuner:
@@ -217,6 +220,6 @@ class Tuner:
                  SCORE=show_score(current, config, state["start"]),
                  FAILURES=self.show_failures(state["diagnosis"], wrong, pick) if wrong else "None",
                  SUCCESSES="\n\n".join(fit([show_example(*p, with_evidence=False) for p in right], config["max_example_tokens"])) or "None",
-                 REJECTED=show_rejections(state["rejections"], config["max_example_tokens"])), EDITS_SCHEMA)
+                 TRIED=show_history(state["tried"], config["max_example_tokens"])), EDITS_SCHEMA)
         append_jsonl(self.dir / "edits.jsonl", [{"step": step, **reply}])
         return (reply["data"] or {}).get("edits", [])[:config["edits_per_step"]]

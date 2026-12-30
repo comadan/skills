@@ -548,7 +548,7 @@ FREE = dict(length=0, specific=0, one_off=0)
 
 
 def tuner_calls(client):
-    return [plain(r["messages"][0]["content"]) for r in client.seen if "<rejected_edits>" in str(r["messages"])]
+    return [plain(r["messages"][0]["content"]) for r in client.seen if "<edits_tried>" in str(r["messages"])]
 
 
 def climb_with(task, folder, edits, weights=FREE, **settings):
@@ -556,19 +556,21 @@ def climb_with(task, folder, edits, weights=FREE, **settings):
     return climb_module.Climb(task, folder, {**config(**weights), **settings}, client=client), client
 
 
-def test_tuner_remembers_the_last_steps_across_accepted_edits(task, tmp_path):
-    def poor(i, start="Decide the size."):
-        return (f"{start}\nBe nice {i}.", USER)
-    edits = [[poor(1), poor(2)], poor(3), GOOD, poor(5, GOOD[0]), poor(6, GOOD[0]), poor(7, GOOD[0])]
-    run, client = climb_with(task, tmp_path / "run", edits, max_steps=6, steps_remembered=4)
+def test_tuner_sees_every_edit_in_order(task, tmp_path):
+    run, client = climb_with(task, tmp_path / "run", [ALWAYS_BIG, GOOD, BLOATED, BLOATED], max_steps=4)
     run.run()
-    shown = [a.split("<rejected_edits>\n")[1].split("\n</rejected_edits>")[0] for a in tuner_calls(client)]
+    shown = [a.split("<edits_tried>\n")[1].split("\n</edits_tried>")[0] for a in tuner_calls(client)]
     assert shown[0] == "None"
-    assert shown[2].count("Rejected: edit") == 3 and "before the last" not in shown[2]
-    before, now = "Rejected before the last accepted edit: edit", "Rejected: edit"
-    order = [line.removeprefix("- ") for line in shown[4].splitlines() if line.startswith("- ")]  # Newest first.
-    assert order[:2] == [f"{now} 5;", f"{before} 3;"] and sorted(order[2:]) == [f"{before} 1;", f"{before} 2;"]
-    assert [i for i in range(1, 8) if f"edit {i};" in shown[5]] == [3, 5, 6]  # Step 1 is over 4 steps ago.
+    heads = [line.split(":")[0] for line in shown[3].splitlines() if line.startswith("- ")]
+    assert heads == ["- Step 1, rejected", "- Step 2, accepted", "- Step 3, rejected"]
+    # The answers an edit changed are shown only while its prompt is the one it was tried on.
+    assert "Broke: <input>" in shown[1] and "<input>" not in shown[3]
+
+
+def test_long_history_loses_its_oldest_rejected_edits():
+    tried = [{"step": n, "outcome": "accepted" if n in (1, 4) else "rejected", "change": "x" * 270, "result": "", "details": []} for n in range(1, 7)]
+    text = tuner_module.show_history(tried, tokens=300)
+    assert [line.split(",")[0] for line in text.splitlines() if line.startswith("- ")] == ["- Step 1", "- Step 4", "- Step 5", "- Step 6"]
 
 
 def test_tuner_sees_what_a_rejected_edit_fixed_and_broke(task, tmp_path):
@@ -576,8 +578,8 @@ def test_tuner_sees_what_a_rejected_edit_fixed_and_broke(task, tmp_path):
     run.run()
     second = tuner_calls(client)[1]
     assert "Score 50.00 to 50.00 on 100 examples. Fixed" in second
-    assert ("Fixed 50 answers (50 times: correct answer big, model's answer small), "
-            "broke 50 (50 times: correct answer small, model's answer big).") in second
+    assert "Fixed 50 answers, broke 50.\n  Fixed most often: 50 times: correct answer big, model's answer small." in second
+    assert "Broke most often: 50 times: correct answer small, model's answer big." in second
     assert second.count("  Fixed: <input>") == second.count("  Broke: <input>") == 3
     assert "Correct answer: big. Before: small. After: big." in second
 
@@ -594,9 +596,9 @@ def test_answers_that_vary_anyway_are_not_counted_as_changed(task):
     train = [{"input": f"input {i}"} for i in range(5)]
     current = {"penalties": {}, "rows": [None, row("a", "a", "b"), row("a", "b", "b"), row("a", "a", "a"), row("a", None)]}
     result = {"penalties": {}, "score": 0, "cost": 1, "rows": [row("a", "a"), row("a", "a"), row("a", "b"), row("a", "a")]}
-    summary, examples = tuner_module.what_changed(result, current, train, [1, 2, 3, 4], task, 3)
-    assert "Fixed 2 answers (" in summary and "broke 1 (" in summary and " on 4 examples" in summary
-    assert [e.split("</input>")[0] for e in examples] == ["Fixed: <input>input 2", "Fixed: <input>input 4", "Broke: <input>input 3"]
+    summary, details = tuner_module.what_changed(result, current, train, [1, 2, 3, 4], task, 3)
+    assert summary.endswith(" on 4 examples. Fixed 2 answers, broke 1.")
+    assert [d.split("</input>")[0] for d in details if "<input>" in d] == ["Fixed: <input>input 2", "Fixed: <input>input 4", "Broke: <input>input 3"]
 
 
 def test_best_of_several_edits_is_scored_on_everything(task, tmp_path):
@@ -614,7 +616,7 @@ def test_best_of_several_edits_is_scored_on_everything(task, tmp_path):
     second = tuner_calls(client)[1]
     assert "Return 4 different edits." in second and "Another edit did better." in second and "the same as another edit" in second
     # GOOD is right on every example, so the score before must be 100 on whichever block was used.
-    assert [r["result"][:13] for r in state["rejections"] if not r["earlier"]] == ["Score 100.00 "] * 2
+    assert [t["result"][:13] for t in state["tried"] if t["step"] == 2] == ["Score 100.00 "] * 2
 
 
 def test_lucky_block_does_not_count_for_the_winner(task, tmp_path):
@@ -669,7 +671,7 @@ def test_unusable_diagnosis_still_shows_failures(task, tmp_path):
 def test_unusable_tuner_answer_is_a_rejected_step(task, tmp_path):
     run, _ = climb_with(task, tmp_path / "run", [[], GOOD])
     state = run.run()
-    assert [s["decision"] for s in common.read_jsonl(tmp_path / "run/steps.jsonl")] == ["start", "unusable", "kept"] and state["rejections"] == []
+    assert [s["decision"] for s in common.read_jsonl(tmp_path / "run/steps.jsonl")] == ["start", "unusable", "kept"] and len(state["tried"]) == 1
 
 
 def test_any_first_part_of_the_spread_keeps_the_mix_of_mistakes():
