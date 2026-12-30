@@ -149,10 +149,10 @@ def what_changed(result, current, train, indexes, task, size):
     return f"{moved} Fixed {len(changed['Fixed'])} answers, broke {len(changed['Broke'])}.", details
 
 
-def show_history(tried, since, tokens):
-    """The accepted edits, and those rejected from step `since` on, in order. If they don't all fit, the oldest details go first, then the oldest rejected edits."""
+def show_history(tried, tokens):
+    """Every edit tried, in order. If they don't all fit, the oldest details go first, then the oldest rejected edits."""
     texts, left = [], 3 * tokens
-    for edit in reversed([t for t in tried if t["outcome"] == "accepted" or t["step"] >= since]):
+    for edit in reversed(tried):
         text, details = f"- Step {edit['step']}, {edit['outcome']}: {edit['change']}\n  {edit['result']}", "".join(f"\n  {d}" for d in edit["details"])
         if len(text + details) <= left:
             text += details
@@ -218,6 +218,6 @@ class Tuner:
                  SCORE=show_score(current, config, state["start"]),
                  FAILURES=self.show_failures(state["diagnosis"], wrong, pick) if wrong else "None",
                  SUCCESSES="\n\n".join(fit([show_example(*p, with_evidence=False) for p in right], config["max_example_tokens"])) or "None",
-                 TRIED=show_history(state["tried"], step - config["steps_remembered"], config["max_example_tokens"])), EDITS_SCHEMA)
+                 TRIED=show_history(state["tried"], config["max_example_tokens"])), EDITS_SCHEMA)
         append_jsonl(self.dir / "edits.jsonl", [{"step": step, **reply}])
         return (reply["data"] or {}).get("edits", [])[:config["edits_per_step"]]

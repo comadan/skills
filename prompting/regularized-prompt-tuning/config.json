@@ -30,7 +30,6 @@
   "failures_diagnosed": 50,
   "failures_shown": 12,
   "successes_shown": 4,
-  "steps_remembered": 5,
   "changes_shown": 3,
   "max_example_tokens": 20000,
   "workers": 16,
