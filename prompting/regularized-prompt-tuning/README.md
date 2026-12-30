@@ -66,10 +66,10 @@ The cost is in accuracy points, and a lower cost is better.
 | Part | Price by default |
 | --- | --- |
 | Wrong answers | 1 point per percentage point |
-| Length | 5 points per 300 words over the free length |
-| Unnatural wording | 2 points per unit of added surprise under GPT-2 Large |
-| Specific instruction | 0.25 points each |
-| One-off special case | 1 point each |
+| Length | 1 point per 300 words over the free length |
+| Unnatural wording | 0.4 points per unit of added surprise under GPT-2 Large |
+| Specific instruction | 0.05 points each |
+| One-off special case | 0.2 points each |
 | Conceptual instruction | Free |
 | Answers that change between runs | Free, unless you set a price |
 

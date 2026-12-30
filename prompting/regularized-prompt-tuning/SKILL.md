@@ -14,7 +14,7 @@ Tune a prompt the way a model is trained: lower a cost on training data, and jud
 
 ## Key concepts
 
-**The cost is in accuracy points.** Each percentage point of wrong answers costs 1, and penalties are added on top. A weight is a price: at 5 points per 300 words, 300 more words must earn 5 points of accuracy to stay.
+**The cost is in accuracy points.** Each percentage point of wrong answers costs 1, and penalties are added on top. A weight is a price: at 1 point per 300 words, 300 more words must earn 1 point of accuracy to stay.
 
 **Three models, three roles.** The classifier runs the prompt being tuned. The tuner sorts the mistakes by cause and proposes several edits per step, and at most one is kept. The judge counts instructions by type: conceptual, specific and one-off. Code computes the cost and decides what to keep.
 
