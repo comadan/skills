@@ -7,28 +7,36 @@ description: Keeps a live page of a plan's steps, showing what the user agreed t
 
 ## How it works
 
-The user follows the work on a web page called "Plans and progress". For each plan, the page lists the steps in order, with what's done, what's running, how much time is left, and any question for the user. The goal is for the user to understand the status in a few seconds.
+The user follows the work on a web page called "Plans and progress". It shows each plan's steps, what's done, what's running, how much time is left, and any question for the user. The goal is for the user to understand the status in a few seconds.
 
-The page and the plans are stored separately. Each plan is saved as JSON, and the page loads the plans and draws them. When a saved plan changes, the open page shows the change by itself, so updating the status only means saving the plan again.
+Each plan is saved as JSON, separately from the page. The page loads the plans, draws them, and shows any change by itself. To update the status, save the plan again.
 
-Where the plans are saved depends on where the page is:
+The plans are saved in one of two places:
 
-- **Claude artifact:** in the artifact's database, which claude.ai keeps on its servers for that page. Each plan is one JSON document. The coordinator changes it with the artifact tools.
-- **Anywhere else:** in a file called `plans.json`, in the same folder as the page. The coordinator edits the file.
+- **Claude artifact:** in the artifact's database, on claude.ai's servers. The coordinator changes it with the artifact tools.
+- **Anywhere else:** in a file called `plans.json`, next to the page. The coordinator edits the file.
 
-One agent, the coordinator, saves every change. The coordinator is the agent that hands out the work. Subagents report to the coordinator when they start, finish or get stuck, and how far along they are. With only one agent saving, two agents can't overwrite each other's updates. An agent working alone is its own coordinator.
+The coordinator of the work makes every update, so two agents can't overwrite each other. Subagents tell the coordinator when they start, finish or get stuck, and how far along they are. An agent working alone is its own coordinator.
 
 ```mermaid
 flowchart LR
   S[Subagents] -->|report progress| C[Coordinator]
-  C -->|saves the plan| P[Page]
+  C -->|saves and updates the plan| P[Page]
   P -->|shows status and questions| U[User]
   U -->|answers| C
 ```
 
 ## What's in a plan
 
-A plan has a title and a list of steps. Each step has:
+A plan has:
+
+- **Title:** a short name for the work
+- **Goal:** what we'll have when it's done
+- **Hours:** the first estimate for the whole plan, which stays the same so the user can see if the work is running late
+- **Updated:** when the plan was last saved
+- **Steps:** the work, in order
+
+Each step has:
 
 - **Name:** a few words that say what gets done
 - **Status:** planned, running, stuck or done
@@ -43,11 +51,13 @@ A step can also have:
 - **Question:** something the user needs to decide
 - **Details:** anything else worth knowing, which the page shows when the user clicks the step
 
-This is a saved plan with two steps:
+Here's a plan with two steps:
 
 ```json
 {
   "title": "Local model tuning",
+  "goal": "Find out which of the three groups writes the best prompt.",
+  "hours": [40, 48],
   "updated": "2026-01-31T15:00:00Z",
   "steps": [
     {
@@ -72,7 +82,7 @@ This is a saved plan with two steps:
 }
 ```
 
-The page uses the hours, start time and count to draw the progress bar and work out the time left. Without a count, the bar shows how far along the step should be by now.
+The page works out the progress bars and the likely finish from the hours, start times and counts of the steps. Without a count, the bar shows how far along the step should be by now.
 
 ## Procedure
 
