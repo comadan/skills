@@ -241,7 +241,7 @@ function peek(sec,n,s,U){
 const rowsOf=L=>{if(L.names.length)return{of:s=>s.b,rows:[...(L.some(s=>!s.b)?[""]:[]),...L.names]};const G=lanes(L);return{of:s=>G.at[s.id].l,rows:[...Array(G.n).keys()]}};
 function timeline(sec,L,U,key,now){
   const t0=Math.min(...L.map(s=>s.at||now)),t1=Math.max(now+1,...L.map(s=>s.end)),past0=t0<now?Math.max(.15,Math.min(.7,(now-t0)/(t1-t0))):.02,X=t=>t<=now?Math.max(0,(t-t0)/(now-t0||1))*past0:past0+(t-now)/(t1-now)*(1-past0),g=el("div","gantt"),plain1=!L.names.length,R=plain1?{of:s=>s,rows:[...L]}:rowsOf(L);
-  const has=b=>L.some(s=>R.of(s)===b&&hit(s,U.hi));let rows=R.rows;if(U.hi){const top=U.hi.filter(k=>rows.includes(k));rows=[...top,...rows.filter(b=>!top.includes(b)&&(!U.only||has(b)))]}
+  const has=b=>L.some(s=>R.of(s)===b&&hit(s,U.hi)),rows=R.rows.filter(b=>!U.only||has(b));
   // A loop's row shows the rounds so far, this round, and the rounds that might still come.
   const loops=L.filter(s=>s.repeat).sort((a,b)=>b.body.length-a.body.length),loopRow=s=>{
     const id="loop:"+s.id,all=s.body.every(x=>hit(x,U.hi));if(U.only&&!all)return;
