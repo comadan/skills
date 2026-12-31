@@ -123,9 +123,11 @@ function lanes(L){
     for(const p of ps){const own=p.l===l||free(p.l,p.r,r,p.s.id);edges.push([p,{r,l,s},own]);if(!own)used.push([l,p.r,r,s.id])}
     used.push([l,r-.5,Math.max(r+.4,last-.1),s.id]);at[s.id]={r,l,s}});
   return {at,edges,n:1+Math.max(0,...Object.values(at).map(x=>x.l))}}
+// Whether the list draws a line between two steps. Waiting for a step in the middle of another branch is written in the row instead.
+const drawnIn=L=>{const ends=b=>{const S=L.filter(s=>s.b===b);return[S[0],S.at(-1)]},starts=s=>s.b&&ends(s.b)[0]===s;return{starts,drawn:(p,s)=>p.b===s.b||starts(s)||!p.b||!s.b||ends(p.b)[1]===p}};
 function branchLanes(L){
   const at={},edges=[],used=[],row={},of={},k=s=>s.b||s.line;L.forEach((s,r)=>row[s.id]=r);
-  const ends=b=>{const S=L.filter(s=>s.b===b);return[S[0],S.at(-1)]},starts=s=>s.b&&ends(s.b)[0]===s,drawn=(p,s)=>p.b===s.b||starts(s)||ends(p.b)[1]===p||!p.b||!s.b;
+  const {starts,drawn}=drawnIn(L);
   // Steps without a branch use the first free lane. Named branches start from the second one.
   for(const b of new Set([...L.filter(s=>!s.b).map(k),...L.names])){const S=L.filter(s=>k(s)===b),named=L.names.includes(b),R=S.flatMap(s=>[row[s.id],...named?s.needs.filter(i=>i in row&&drawn(L[row[i]],s)).map(i=>row[i]):[],...L.filter(x=>x.needs.includes(s.id)&&drawn(s,x)&&(named||!starts(x))).map(x=>row[x.id])]),a=Math.min(...R),z=Math.max(...R);
     let l=+named;while(used.some(u=>u[0]===l&&u[1]<z&&u[2]>a))l++;used.push([l,a,z]);of[b]=l}
@@ -207,8 +209,8 @@ function steps(sec,L,U,key){
   const list=(S,cls)=>{const M=Object.assign([...S],{names:L.names.filter(b=>S.some(s=>s.b===b)),color:L.color,by:L.by}),G=lanes(M),box=el("div","steps "+cls);if(U.only&&!isSet(U.hi)){for(const a of Object.values(G.at))a.l=0;G.n=1}
     Object.assign(G,{L:M,u:U,key:key+cls,w:innerWidth<600?Math.min(18,96/G.n):20});box.G=G;G.loops=nest(M.filter(s=>s.repeat&&s.repeat.from!==s.id&&G.at[s.repeat.from]),i=>G.at[i.id||i].r);G.deep=11*Math.max(0,...G.loops.map(x=>x[1]));box.style.paddingLeft=(G.n+(G.loops.length?1:0))*G.w+G.deep+6+"px";box.append(document.createElementNS(NS,"svg"));S.forEach(s=>{row(s,box,L,U);if(!hit(s,U.hi))box.lastChild.classList.add("off")});sec.append(box);rail(box,G);ro.observe(box)};
   if(!U.hi||U.only)return list(L.filter(s=>hit(s,U.hi)),"");
-  // The branch moves up as far as it can, but its steps stay below the ones they wait for.
-  const up=new Set(),lift=s=>{if(!up.has(s)){s.needs.forEach(i=>lift(L.by[i]));up.add(s)}};L.filter(s=>hit(s,U.hi)).forEach(lift);L.forEach(s=>up.add(s));list([...up],"")}
+  // The selected steps move up together, below the steps their lines come from.
+  const up=new Set(),{drawn}=drawnIn(L),lift=s=>{if(!up.has(s)){s.needs.map(i=>L.by[i]).filter(p=>drawn(p,s)).forEach(lift);up.add(s)}};L.filter(s=>hit(s,U.hi)).forEach(lift);L.forEach(s=>up.add(s));list([...up],"")}
 // The details of the picked step open next to it.
 function legend(sec,L){if(L.some(you)){const k=el("p","key");k.append(el("b","","?"),"Input or approval needed");sec.append(k)}}
 function card(sec,L,U,pre){
