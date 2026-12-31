@@ -168,7 +168,7 @@ function touch(box,svg,U,L){
   const find=e=>e.target.closest?.("[data-b]")?.dataset.b,clear=()=>{box.querySelector(".tip")?.remove();svg.querySelectorAll(".h").forEach(g=>g.classList.remove("h"))};
   const show=(b,x,y)=>{clear();if(!b)return;const t=el("div","tip",title(L,b));t.style.left=x+"px";t.style.top=y+"px";box.append(t);svg.querySelectorAll("g[data-b]").forEach(g=>g.dataset.b===b&&g.classList.add("h"))};
   svg.onpointermove=e=>{const r=box.getBoundingClientRect();show(find(e),e.clientX-r.left+box.scrollLeft,e.clientY-r.top)};svg.onpointerleave=clear;
-  svg.onclick=e=>{const b=find(e),s=e.target.dataset.s;if(s)$("s-"+s).click();else if(b)select(U,b);else if(U.hi&&!e.target.closest(".st"))select(U,U.hi)};
+  svg.onclick=e=>{const b=find(e),s=e.target.dataset.s;if(s)$("s-"+s).click();else if(b)select(U,b)};
   svg.onfocusin=e=>{const b=find(e),r=box.getBoundingClientRect(),q=e.target.getBoundingClientRect();if(b&&e.target.matches(":focus-visible"))show(b,q.right-r.left,q.top-r.top+20)};svg.onfocusout=clear;
   svg.onkeydown=e=>{const b=find(e);if(b&&(e.key==="Enter"||e.key===" ")){e.preventDefault();select(U,b)}}}
 function select(U,b,L){
@@ -234,7 +234,7 @@ function timeline(sec,L,U,key,now){
       const h=s.status!=="done"&&(you(s)||s.status==="stuck"),x=el("button",`gb ${s.status}${h?" hot":""}${s.maybe?" maybe":""}${s.options?" dec":""}${U.pick===s.key?" sel":""}${dim}`,s.options?"":(you(s)?"? ":"")+pct(s)+s.name);
       x.type="button";x.id="t-"+s.key;x.dataset.n=pct(s)+s.name+(you(s)?": "+need(s):"");x.setAttribute("aria-label",`${s.name}, ${left(s)}${you(s)?", needs you":""}`);x.style.cssText=`left:${100*a}%;top:${7+k*38}px;`+(s.options?"":`width:calc(${100*(z-a)}% - 3px)`);x.style.setProperty("--c",L.color(s.b));x.onclick=()=>pickStep(U,s);if(plain1)x.dataset.n=you(s)?need(s):pct(s).replace(" · ","")||left(s),x.textContent=x.dataset.n;
       if(s.status==="running"&&!h){const w=z-a||1,q=t=>Math.max(0,Math.min(100,100*(X(t)-a)/w)),e=s.at+s.high*H;x.style.backgroundImage=(s.late?`repeating-linear-gradient(115deg,transparent 0 4px,color-mix(in srgb,var(--c) 70%,var(--bg)) 4px 7px)`:"none")+`,linear-gradient(color-mix(in srgb,var(--c) 32%,var(--bg)) 0 0)`;x.style.backgroundRepeat="no-repeat";x.style.backgroundSize=s.late?`${100-q(e)}% 100%,100% 100%`:`0 0,${q(now)}% 100%`;x.style.backgroundPosition="100% 0,0 0"}r.append(x)}
-    r.onclick=e=>{if(e.target===r&&U.hi)select(U,U.hi)};r.style.minHeight=ends.length*38+8+"px";const n=el("i","nowl");n.style.left=100*past+"%";r.append(n);g.append(l,r)}
+    r.style.minHeight=ends.length*38+8+"px";const n=el("i","nowl");n.style.left=100*past+"%";r.append(n);g.append(l,r)}
   const ax=el("div","ax"),mk=(t,p,c)=>{const e=el("span",c,t);e.style.left=100*p+"%";ax.append(e)};mk("Now",past,"nw");let lastx=past;
   for(let d=new Date(now),i=0;i<60;i++){d.setDate(d.getDate()+1);d.setHours(0,0,0,0);const x=X(+d);if(+d>=t1||x>.96)break;if(x-lastx>.12){mk(d.toLocaleDateString(undefined,t1-now<6048e5?{weekday:"short"}:{month:"short",day:"numeric"}),x);lastx=x}}
   g.append(el("div"),ax);sec.append(g);legend(sec,L);fit(g);const put=card(sec,L,U,"t-");g.fit=()=>{fit(g);put?.()};ro.observe(g)}
@@ -293,7 +293,7 @@ if(time.childNodes.length)sec.append(time);sec.append(sum);if(asks.length){const
     if(full)sec.append(tools);
     if(U.hi){const S=L.filter(s=>hit(s,U.hi)),lp=isSet(U.hi),h=el("div","pickd"),b=el("b"),c=el("span","sw"),dn=S.filter(s=>s.status==="done").length;c.style.setProperty("--c",L.color(U.hi));b.append(...lp?[]:[c],title(L,U.hi));
       const q=S.filter(s=>s.question).length,w=S.length-q;h.append(b,el("span","",U.hi.startsWith("you:")&&U.hi!=="you:"?S.length+(S.length===1?" step":" steps"):U.hi==="you:"?[q&&q+(q===1?" input":" inputs"),w&&w+(w===1?" approval":" approvals")].filter(Boolean).join(", "):`${dn} of ${S.length} done`+(dn<S.length?` · likely done ${day(Math.max(...S.map(s=>s.end)))}`:"")+(!lp&&S[0].maybe?`, only if we choose ${S[0].if}`:"")),btn(U.only?"Show the rest":"Hide the rest",()=>{U.only=!U.only;draw()}),btn(lp?"Back to all steps":"Back to all branches",()=>select(U,U.hi)));if(U.view==="map")h.children[2].remove();sec.append(h)}
-    U.view==="timeline"?timeline(sec,L,U,p.id,now):U.view==="map"?map(sec,L,U,p.id):steps(sec,L,U,p.id)}
+    U.view==="timeline"?timeline(sec,L,U,p.id,now):U.view==="map"?map(sec,L,U,p.id):steps(sec,L,U,p.id);sec.U=U}
   const S=all.flatMap(x=>x[1]),last=Math.max(...plans.map(x=>ms(x.updated))),m=Math.round((now-last)/6e4),old=m>=180&&S.some(s=>s.status==="running");
   $("foot").replaceChildren(el("span",old?"warn":"",last>0?`Updated ${m<1?"just now":m<60?m+" min ago":m<2880?Math.round(m/60)+" h ago":Math.round(m/1440)+" days ago"}`:""),S.some(s=>s.status==="running"&&!s.total)?". Striped bar: expected progress, from the clock.":"");
   if(keep)$(keep)?.focus()}
@@ -309,6 +309,13 @@ const fail=t=>{if(!plans)$("main").replaceChildren(el("p","",t))};
     catch{clearTimeout(timer);fail(window.claude?"Sign in to Claude to see the live status.":"Couldn't load plans.json. It should be next to this page, on a web server.")}};
   load();setInterval(load,15e3)})();
 setInterval(draw,3e4);
+// Clicking blank space in or near a view closes the details card, or goes back to the whole plan. main needs its own handler for this to work on iPhones.
+$("main").onclick=()=>{};
+addEventListener("click",e=>{
+  if(e.target.closest("button,a,.card,.more,.tools,.pickd,.ask,.st,[data-b],[data-s],header")||!getSelection().isCollapsed)return;
+  for(const sec of document.querySelectorAll("section")){const U=sec.U,v=sec.querySelector(".steps,.gantt,.map")?.getBoundingClientRect(),near=80;
+    if(!v||e.clientX<v.left-near||e.clientX>v.right+near||e.clientY<v.top-near||e.clientY>v.bottom+near)continue;
+    if(U.pick){U.pick=null;draw()}else if(U.hi)select(U,U.hi)}});
 addEventListener("keydown",e=>{if(e.key==="Escape")for(const U of Object.values(ui))if(U.pick){U.pick=null;draw()}else if(U.hi)select(U,U.hi)});
 document.fonts?.ready.then(draw);
 }
