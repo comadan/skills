@@ -16,6 +16,7 @@ h1{font-size:clamp(24px,4vw,30px);line-height:1.15;font-weight:600;letter-spacin
 .goal{margin:0 0 10px;color:var(--dim);max-width:68ch}.link{border:0;background:none;padding:4px 0;font:inherit;font-weight:500;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}.link:focus-visible{outline:2px solid var(--ink)}.big span{font-size:16px;font-weight:400;color:var(--dim)}
 .sum{margin:0;color:var(--dim)}.sum b{font-weight:500;color:var(--ink)}.sum.last{margin-bottom:18px}
 .needs{border:1.5px solid var(--hot);border-radius:8px;background:none;color:var(--hottext);font:inherit;font-size:15px;font-weight:500;padding:6px 12px;cursor:pointer}.needs:hover,.needs[aria-pressed=true]{background:color-mix(in srgb,var(--hot) 14%,var(--bg))}.needs:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.sum .link.warn{font-size:inherit;color:var(--hottext);padding:0}
 .ask{background:color-mix(in srgb,var(--hot) 9%,var(--bg));border-radius:10px;padding:12px 16px;margin:0 0 18px}.ask b{display:block;font-weight:600;color:var(--hottext)}.ask div{margin-top:4px}.ask a{color:inherit;font-weight:600}
 .steps{position:relative}.steps>svg{position:absolute;left:0;top:0;height:100%;overflow:visible;pointer-events:none}
 .row{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) 148px;gap:4px 18px;align-items:center;width:100%;min-height:56px;padding:6px 8px;margin:0;border:0;border-radius:8px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
@@ -91,9 +92,9 @@ const round=p=>p.round?`round ${p.round}${p.max?" of up to "+p.max:""}`:"";
 const loop=s=>{const p=s.repeat;return p?`${p.from&&p.from!==s.id?"Back to "+p.from:"Repeats"}${p.until?" until "+p.until:""}`:""};
 const turns=s=>{const p=s.repeat,u=p.until?"until "+p.until:"",n=round(p);return n?n[0].toUpperCase()+n.slice(1)+(u?", "+u:""):"Repeats"+(u?" "+u:"")};
 const need=s=>s.question?"input needed":"approval needed";
-// What is selected is a branch, a loop ("loop:" and its last step) an unnamed line ("line:" and its first step), or every step that needs the person ("you:").
-const hit=(s,hi)=>!hi||hi==="you:"&&you(s)||s.b===hi||s.sets.includes(hi),isSet=hi=>/^(loop|line|you):/.test(hi||""),edge=(p,s)=>p.out?p.line:s.line;
-const title=(L,hi)=>{if(!isSet(hi))return hi;if(hi==="you:")return "Action needed";if(hi.startsWith("loop:"))return "↻ "+turns(L.by[hi.slice(5)]);const S=L.filter(s=>hit(s,hi));return S[0].name+(S.length>2?" → …":"")+(S.length>1?" → "+S.at(-1).name:"")};
+// What is selected is a branch, a loop ("loop:" and its last step) an unnamed line ("line:" and its first step), or steps that need the person ("you:" for all, "you:input" or "you:approval").
+const hit=(s,hi)=>!hi||hi.startsWith("you:")&&you(s)&&(hi==="you:input"?!!s.question:hi!=="you:approval"||!s.agreed)||s.b===hi||s.sets.includes(hi),isSet=hi=>/^(loop|line|you):/.test(hi||""),edge=(p,s)=>p.out?p.line:s.line;
+const title=(L,hi)=>{if(!isSet(hi))return hi;if(hi.startsWith("you:"))return {"you:input":"Input needed","you:approval":"Approval needed"}[hi]||"Action needed";if(hi.startsWith("loop:"))return "↻ "+turns(L.by[hi.slice(5)]);const S=L.filter(s=>hit(s,hi));return S[0].name+(S.length>2?" → …":"")+(S.length>1?" → "+S.at(-1).name:"")};
 const you=s=>s.status!=="done"&&(!!s.question||!s.agreed);
 const waits=(s,L)=>s.needs.map(i=>L.by[i]).filter(p=>p.status!=="done");
 const names=S=>{const n=S.map(s=>s.name);return n.length>3?`${n.slice(0,2).join(", ")} and ${n.length-2} more`:n.join(", ").replace(/, ([^,]*)$/," and $1")};
@@ -171,7 +172,7 @@ function touch(box,svg,U,L){
 function select(U,b,L){
   const was=Object.fromEntries([...document.querySelectorAll(".row[id]")].map(r=>[r.id,r.getBoundingClientRect().top]));
   // The steps that need the person open while they are highlighted.
-  U.shown?.forEach(k=>open.delete(k));U.shown=null;if(b==="you:"&&U.hi!==b)(U.shown=L.filter(s=>you(s)&&!open.has(s.key)).map(s=>s.key)).forEach(k=>open.add(k));
+  U.shown?.forEach(k=>open.delete(k));U.shown=null;if(b.startsWith("you:")&&U.hi!==b)(U.shown=L.filter(s=>hit(s,b)&&!open.has(s.key)).map(s=>s.key)).forEach(k=>open.add(k));
   U.hi=U.hi===b?null:b;U.only=false;U.pick=null;draw();
   if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;
   for(const r of document.querySelectorAll(".row[id]")){const d=was[r.id]-r.getBoundingClientRect().top;if(d)r.animate([{transform:`translateY(${d}px)`},{transform:"none"}],{duration:320,easing:"cubic-bezier(.2,.8,.2,1)"})}}
@@ -281,7 +282,7 @@ function draw(){
     if(!fin(L)){const t=[];if(st<now)t.push(now-st<36e5?"started less than an hour ago":(x=>x+(x===1?" hour":" hours")+" so far")(Math.round((now-st)/H)));if(ph.length)t.push("first estimate "+span(ph[0],Math.max(ph[0],ph[1]||0)));if(t.length)time.append(el("b","","Time: "),t.join(", "))}
     sec.append(big);
     sum.append([[n("running"),"running"],[n("done"),"done"],[n("planned"),"to go"]].filter(x=>x[0]).map(x=>x.join(" ")).join(", "));sum.classList.add("last");sum.prepend(el("b","","Steps: "));
-    const stuck=L.filter(s=>s.status==="stuck"&&!s.question).length,asks=L.filter(s=>s.question&&s.status!=="done");const held=L.filter(s=>s.question&&s.status!=="done").length;if(held)sum.append(", ",el("span","warn",held+(held===1?" input needed":" inputs needed")));if(stuck)sum.append(", ",el("span","warn",stuck+" stuck"));if(no)sum.append(", ",el("span","warn",no+(no===1?" approval needed":" approvals needed")));
+    const stuck=L.filter(s=>s.status==="stuck"&&!s.question).length,asks=L.filter(s=>s.question&&s.status!=="done");const go=(k,t)=>{if(L.length<2)return el("span","warn",t);const b=el("button","link warn",t);b.type="button";b.id="b-"+p.id+k;b.setAttribute("aria-pressed",U.hi===k);b.onclick=()=>select(U,k,L);return b};const held=L.filter(s=>s.question&&s.status!=="done").length;if(held)sum.append(", ",go("you:input",held+(held===1?" input needed":" inputs needed")));if(stuck)sum.append(", ",el("span","warn",stuck+" stuck"));if(no)sum.append(", ",go("you:approval",no+(no===1?" approval needed":" approvals needed")));
 if(time.childNodes.length)sec.append(time);sec.append(sum);if(asks.length){const a=el("div","ask");a.append(el("b","","Input needed"));asks.forEach(s=>{const d=el("div","",s.name+": "+s.question);a.append(d)});sec.append(a)}main.append(sec);
     const tools=el("div","tools"),btn=(t,f,c="link")=>{const b=el("button",c,t);b.type="button";b.id="b-"+p.id+t;b.onclick=f;return b};
     const full=L.length>1;if(!full)U.view="steps";
@@ -289,7 +290,7 @@ if(time.childNodes.length)sec.append(time);sec.append(sum);if(asks.length){const
     if(U.view==="steps"){const shut=L.filter(s=>!open.has(s.key));const at=full?tools:sum,gap=()=>full||at.append(" · ");if(shut.length)gap(),at.append(btn("Expand all",()=>{L.forEach(s=>open.add(s.key));draw()}));if(shut.length<L.length)gap(),at.append(btn("Collapse all",()=>{L.forEach(s=>open.delete(s.key));draw()}))}
     if(full)sec.append(tools);
     if(U.hi){const S=L.filter(s=>hit(s,U.hi)),lp=isSet(U.hi),h=el("div","pickd"),b=el("b"),c=el("span","sw"),dn=S.filter(s=>s.status==="done").length;c.style.setProperty("--c",L.color(U.hi));b.append(...lp?[]:[c],title(L,U.hi));
-      const q=S.filter(s=>s.question).length,w=S.length-q;h.append(b,el("span","",U.hi==="you:"?[q&&q+(q===1?" input":" inputs"),w&&w+(w===1?" approval":" approvals")].filter(Boolean).join(", "):`${dn} of ${S.length} done`+(dn<S.length?` · likely done ${day(Math.max(...S.map(s=>s.end)))}`:"")+(!lp&&S[0].maybe?`, only if we choose ${S[0].if}`:"")),btn(U.only?"Show the rest":"Hide the rest",()=>{U.only=!U.only;draw()}),btn(lp?"Back to all steps":"Back to all branches",()=>select(U,U.hi)));if(U.view==="map")h.children[2].remove();sec.append(h)}
+      const q=S.filter(s=>s.question).length,w=S.length-q;h.append(b,el("span","",U.hi.startsWith("you:")&&U.hi!=="you:"?S.length+(S.length===1?" step":" steps"):U.hi==="you:"?[q&&q+(q===1?" input":" inputs"),w&&w+(w===1?" approval":" approvals")].filter(Boolean).join(", "):`${dn} of ${S.length} done`+(dn<S.length?` · likely done ${day(Math.max(...S.map(s=>s.end)))}`:"")+(!lp&&S[0].maybe?`, only if we choose ${S[0].if}`:"")),btn(U.only?"Show the rest":"Hide the rest",()=>{U.only=!U.only;draw()}),btn(lp?"Back to all steps":"Back to all branches",()=>select(U,U.hi)));if(U.view==="map")h.children[2].remove();sec.append(h)}
     U.view==="timeline"?timeline(sec,L,U,p.id,now):U.view==="map"?map(sec,L,U,p.id):steps(sec,L,U,p.id)}
   const S=all.flatMap(x=>x[1]),last=Math.max(...plans.map(x=>ms(x.updated))),m=Math.round((now-last)/6e4),old=m>=180&&S.some(s=>s.status==="running");
   $("foot").replaceChildren(el("span",old?"warn":"",last>0?`Updated ${m<1?"just now":m<60?m+" min ago":m<2880?Math.round(m/60)+" h ago":Math.round(m/1440)+" days ago"}`:""),S.some(s=>s.status==="running"&&!s.total)?". Striped bar: expected progress, from the clock.":"");
