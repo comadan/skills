@@ -120,6 +120,6 @@ When a step is done, tell the user what came out of it and ask whether the rest 
 
 ## Cautions
 
-- **Keep the plan up to date.** Update it whenever a step changes, and at least every few hours while a step is running.
+- **Keep the plan up to date.** Update it whenever the work, a step or its status changes, and at least every few hours while a step is running.
 - **Mark a step as agreed only after the user says yes to it.** If you add a step later, it starts as not agreed.
 - **Check every plan on the page before you share it.** Everyone with access sees all of them.
