@@ -7,9 +7,9 @@ description: Keeps a live page of a plan's steps, showing what the user agreed t
 
 ## How it works
 
-The user follows the work on a web page called "Plan and progress". It shows the plan's steps, what's done, what's running, how much time is left, and any question for the user. The goal is for the user to understand the status in a few seconds.
+The user follows the work on a web page called "Plan and progress". It shows the plan's steps, what's done, what's running, how much time is left, and any question for the user, as a list, a timeline or a flow chart. The goal is for the user to understand the status in a few seconds.
 
-The plan is saved as JSON, separately from the page. The page loads the plan, draws it, and shows any change by itself. To update the status, change the plan's JSON and save it. Keep one page per project, with all of the project's plans on it.
+The page comes with this skill, ready to use. The plan is saved as JSON, separately from the page. The page loads the plan, draws it, and shows any change by itself. To update the status, change the plan's JSON and save it. You don't need to read or change the page's code. Keep one page per project, with all of the project's plans on it.
 
 The plan is saved in one of two places:
 
@@ -50,7 +50,8 @@ A step can also have:
 
 - **Progress:** a count, like "312 of 750 rounds"
 - **Question:** something the user needs to decide
-- **Details:** what we're doing in this step and why, in a paragraph or two, which the page shows when the user clicks the step
+- **Finished:** when the step was done
+- **Details:** a paragraph or two that the page shows when the user clicks the step. Someone who opens only that step should be able to tell what it is, why we're doing it, and what we'll have when it's done.
 
 Here's a plan with two steps:
 
@@ -84,6 +85,40 @@ Here's a plan with two steps:
 ```
 
 The page works out the progress bars and the likely finish from the hours, start times and counts of the steps. Without a count, the bar shows how far along the step should be by now.
+
+### Branches, decisions and loops
+
+Most plans only need the fields above. Use these when the work really splits, waits on a choice, or repeats. Don't add steps or branches just to fill a view.
+
+- **Branch:** the name of the line of work a step belongs to, like "Website", when several lines run at the same time. Steps before the work splits, or after it comes back together, don't have one.
+- **Options:** the choices, on a step where the user picks one. When they pick, save it as `chosen`.
+- **If:** the option a step depends on. The page removes the step if the user picks another one.
+- **Repeat:** on the last step of a loop, how the loop works. When a new round starts, raise `round` and update the steps in the loop.
+
+The plan can also have `branches`, and `repeat` can have `details`, to say what a branch or a loop is for. Here are these fields, with the rest of each step left out:
+
+```json
+{
+  "branches": {"Website": "Lets people order without calling us."},
+  "steps": [
+    {"name": "Pick a design", "options": ["Simple", "With photos"]},
+    {"name": "Take the photos", "after": ["Pick a design"], "if": "With photos"},
+    {"name": "Build the page", "after": ["Pick a design", "Take the photos"], "branch": "Website"},
+    {
+      "name": "Test the page",
+      "after": ["Build the page"],
+      "branch": "Website",
+      "repeat": {
+        "from": "Build the page",
+        "until": "5 of 5 people can order",
+        "round": 1,
+        "max": 3,
+        "details": "Each round fixes what stopped people from ordering."
+      }
+    }
+  ]
+}
+```
 
 ## Procedure
 

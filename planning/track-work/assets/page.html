@@ -250,12 +250,12 @@ const day = t => {
 // ---- Working out a plan
 
 // Returns the plan's steps in time order (what's done, then what's running, then what comes next), with everything the views need.
-// choices says which way each open decision goes. Steps that belong to another option are left out.
-function derive(plan, now, choices = {}) {
-  const saved = plan.steps || [], decisions = saved.filter(s => s.options), chosen = d => d.chosen || choices[d.name];
+// Steps that belong to an option the user didn't choose are left out.
+function derive(plan, now) {
+  const saved = plan.steps || [], decisions = saved.filter(s => s.options);
   const waiting = saved
     .map((s, i) => ({ ...s, id: s.name, i, key: plan.id + "-" + i, branch: s.branch || "" }))
-    .filter(s => !s.if || decisions.every(d => !d.options.includes(s.if) || !chosen(d) || chosen(d) === s.if));
+    .filter(s => !s.if || decisions.every(d => !d.options.includes(s.if) || !d.chosen || d.chosen === s.if));
   const known = new Set(waiting.map(s => s.id)), byName = {}, steps = [];
   for (const s of waiting) {
     s.needs = list(s.after).filter(i => known.has(i) && i !== s.id);
