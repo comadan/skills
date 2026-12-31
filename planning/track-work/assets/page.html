@@ -166,7 +166,7 @@ function touch(box,svg,U,L){
   const find=e=>e.target.closest?.("[data-b]")?.dataset.b,clear=()=>{box.querySelector(".tip")?.remove();svg.querySelectorAll(".h").forEach(g=>g.classList.remove("h"))};
   const show=(b,x,y)=>{clear();if(!b)return;const t=el("div","tip",title(L,b));t.style.left=x+"px";t.style.top=y+"px";box.append(t);svg.querySelectorAll("g[data-b]").forEach(g=>g.dataset.b===b&&g.classList.add("h"))};
   svg.onpointermove=e=>{const r=box.getBoundingClientRect();show(find(e),e.clientX-r.left+box.scrollLeft,e.clientY-r.top)};svg.onpointerleave=clear;
-  svg.onclick=e=>{const b=find(e),s=e.target.dataset.s;if(s)$("s-"+s).click();else if(b)select(U,b)};
+  svg.onclick=e=>{const b=find(e),s=e.target.dataset.s;if(s)$("s-"+s).click();else if(b)select(U,b);else if(U.hi&&!e.target.closest(".st"))select(U,U.hi)};
   svg.onfocusin=e=>{const b=find(e),r=box.getBoundingClientRect(),q=e.target.getBoundingClientRect();if(b&&e.target.matches(":focus-visible"))show(b,q.right-r.left,q.top-r.top+20)};svg.onfocusout=clear;
   svg.onkeydown=e=>{const b=find(e);if(b&&(e.key==="Enter"||e.key===" ")){e.preventDefault();select(U,b)}}}
 function select(U,b,L){
@@ -180,7 +180,7 @@ const ro=new ResizeObserver(es=>es.forEach(e=>e.target.fit?e.target.fit():e.targ
 function row(s,box,L,U){
   const again=draw;
   const b=el("button","row "+s.status);b.id="s-"+s.key;b.style.setProperty("--c",s.b?L.color(s.b):"var(--ink)");if(you(s))b.classList.add("you");b.type="button";b.setAttribute("aria-expanded",open.has(s.key));
-  b.onclick=()=>{open.has(s.key)?open.delete(s.key):open.add(s.key);again();$("s-"+s.key)?.focus()};
+  b.onclick=()=>{if(hit(s,U.hi)){open.has(s.key)?open.delete(s.key):open.add(s.key);again()}else{open.add(s.key);select(U,U.hi)}const x=$("s-"+s.key);x?.focus();x?.scrollIntoView({block:"nearest"})};
   b.append(el("span","name",s.name));const mid=el("span","mid");
   if(s.question&&s.status!=="done")mid.append(el("span","ok warn","Input needed"));
   if(s.status==="stuck"&&!s.question)mid.append(el("span","ok warn","Stuck"));
@@ -217,7 +217,7 @@ function card(sec,L,U,pre){
   const put=()=>{const n=at();if(!n)return;sec.style.paddingBottom="";const a=n.getBoundingClientRect(),b=sec.getBoundingClientRect(),m=n.closest(".map")?.getBoundingClientRect(),mid=a.left+a.width/2,w=c.offsetWidth;
     c.style.visibility=m&&(mid<m.left||mid>m.right)?"hidden":"";c.style.left=Math.max(12,Math.min(document.documentElement.clientWidth-w-12,mid-w/2))-b.left+"px";const y=(m?a.top+82:a.bottom+8)-b.top;c.style.top=y+"px";sec.style.paddingBottom=Math.max(0,y+c.offsetHeight-b.height)+"px"};
   put();return put}
-const pickStep=(U,s)=>{U.pick=U.pick===s.key?null:s.key;draw()};
+const pickStep=(U,s)=>{if(!hit(s,U.hi))select(U,U.hi);U.pick=U.pick===s.key?null:s.key;draw()};
 // Without named branches, the timeline and the map use the lanes of the list.
 const rowsOf=L=>{if(L.names.length)return{of:s=>s.b,rows:[...(L.some(s=>!s.b)?[""]:[]),...L.names]};const G=lanes(L);return{of:s=>G.at[s.id].l,rows:[...Array(G.n).keys()]}};
 function timeline(sec,L,U,key,now){
@@ -232,7 +232,7 @@ function timeline(sec,L,U,key,now){
       const h=s.status!=="done"&&(you(s)||s.status==="stuck"),x=el("button",`gb ${s.status}${h?" hot":""}${s.maybe?" maybe":""}${s.options?" dec":""}${U.pick===s.key?" sel":""}${dim}`,s.options?"":(you(s)?"? ":"")+pct(s)+s.name);
       x.type="button";x.id="t-"+s.key;x.dataset.n=pct(s)+s.name+(you(s)?": "+need(s):"");x.setAttribute("aria-label",`${s.name}, ${left(s)}${you(s)?", needs you":""}`);x.style.cssText=`left:${100*a}%;top:${7+k*38}px;`+(s.options?"":`width:calc(${100*(z-a)}% - 3px)`);x.style.setProperty("--c",L.color(s.b));x.onclick=()=>pickStep(U,s);if(plain1)x.dataset.n=you(s)?need(s):pct(s).replace(" · ","")||left(s),x.textContent=x.dataset.n;
       if(s.status==="running"&&!h){const w=z-a||1,q=t=>Math.max(0,Math.min(100,100*(X(t)-a)/w)),e=s.at+s.high*H;x.style.backgroundImage=(s.late?`repeating-linear-gradient(115deg,transparent 0 4px,color-mix(in srgb,var(--c) 70%,var(--bg)) 4px 7px)`:"none")+`,linear-gradient(color-mix(in srgb,var(--c) 32%,var(--bg)) 0 0)`;x.style.backgroundRepeat="no-repeat";x.style.backgroundSize=s.late?`${100-q(e)}% 100%,100% 100%`:`0 0,${q(now)}% 100%`;x.style.backgroundPosition="100% 0,0 0"}r.append(x)}
-    r.style.minHeight=ends.length*38+8+"px";const n=el("i","nowl");n.style.left=100*past+"%";r.append(n);g.append(l,r)}
+    r.onclick=e=>{if(e.target===r&&U.hi)select(U,U.hi)};r.style.minHeight=ends.length*38+8+"px";const n=el("i","nowl");n.style.left=100*past+"%";r.append(n);g.append(l,r)}
   const ax=el("div","ax"),mk=(t,p,c)=>{const e=el("span",c,t);e.style.left=100*p+"%";ax.append(e)};mk("Now",past,"nw");let lastx=past;
   for(let d=new Date(now),i=0;i<60;i++){d.setDate(d.getDate()+1);d.setHours(0,0,0,0);const x=X(+d);if(+d>=t1||x>.96)break;if(x-lastx>.12){mk(d.toLocaleDateString(undefined,t1-now<6048e5?{weekday:"short"}:{month:"short",day:"numeric"}),x);lastx=x}}
   g.append(el("div"),ax);sec.append(g);legend(sec,L);fit(g);const put=card(sec,L,U,"t-");g.fit=()=>{fit(g);put?.()};ro.observe(g)}
@@ -262,7 +262,7 @@ function map(sec,L,U,key){
     for(const s of L){const g=sv(svg,"g",{class:"st"+(far(s)?" off":""),id:"m-"+s.key,tabindex:0,role:"button","aria-label":`${s.name}, ${left(s)}${you(s)?", needs you":""}`});dot(g,X(s),Y(s),{...s,b:s.b},L);
       if(U.pick===s.key)sv(g,"circle",{cx:X(s),cy:Y(s),r:15,fill:"none","stroke-width":2,style:"stroke:var(--ink)"});
       const ls=[""];for(const x of s.name.split(" "))(ls.at(-1)+" "+x).length>Math.min(cw,112)/7.4&&ls.at(-1)?ls.push(x):ls[ls.length-1]=(ls.at(-1)+" "+x).trim();
-      ls.splice(3);if(you(s))ls.push(need(s));ls.forEach((x,i)=>{sv(g,"text",{x:X(s),y:Y(s)+27+i*15,class:s.status+(you(s)?" you":"")}).textContent=x});
+      ls.splice(3);if(you(s))ls.push(need(s));sv(g,"rect",{x:X(s)-42,y:Y(s)+12,width:84,height:6+ls.length*15,fill:"transparent"});ls.forEach((x,i)=>{sv(g,"text",{x:X(s),y:Y(s)+27+i*15,class:s.status+(you(s)?" you":"")}).textContent=x});
       g.querySelectorAll("[data-s]").forEach(e=>{delete e.dataset.b;delete e.dataset.s});g.onclick=()=>pickStep(U,s);g.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();pickStep(U,s)}}}
     touch(box,svg,U,L)};
   paint();
