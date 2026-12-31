@@ -179,8 +179,9 @@ function touch(box,svg,U,L){
 // Selects one thing, or adds it to the selection or takes it out. Selecting the same thing again clears it.
 function select(U,b,L,add){
   const was=Object.fromEntries([...document.querySelectorAll(".row[id]")].map(r=>[r.id,r.getBoundingClientRect().top])),old=U.hi||[],S=L.filter(s=>holds(s,b));
-  if(add&&!old.includes(b)&&b.startsWith("step:")&&hit(S[0],old))return;
-  U.hi=add?old.includes(b)?old.filter(k=>k!==b):[...old.filter(k=>!(k.startsWith("step:")&&S.some(s=>holds(s,k)))),b]:old.length===1&&old[0]===b?[]:[b];
+  // Taking one step out of a selected branch or loop leaves its other steps selected.
+  const inside=add&&b.startsWith("step:")&&!old.includes(b)?old.filter(k=>holds(S[0],k)):[];
+  U.hi=inside.length?[...new Set([...old.filter(k=>!inside.includes(k)),...L.filter(s=>s!==S[0]&&hit(s,inside)).map(s=>"step:"+s.id)])]:add?old.includes(b)?old.filter(k=>k!==b):[...old.filter(k=>!(k.startsWith("step:")&&S.some(s=>holds(s,k)))),b]:old.length===1&&old[0]===b?[]:[b];
   // A step selected on its own opens, and so do the steps that need the person. They close again with the selection.
   U.shown?.forEach(k=>open.delete(k));const [k]=U.hi;U.shown=U.hi.length===1&&/^(you|step):/.test(k)?L.filter(s=>holds(s,k)&&!open.has(s.key)).map(s=>s.key):[];U.shown.forEach(k=>open.add(k));
   if(!U.hi.length)U.hi=null;if(!add||!U.hi)U.only=false;draw();
@@ -318,7 +319,7 @@ function map(sec,L,U,key){
       if(on(U,"step:"+s.id))sv(g,"circle",{cx:X(s),cy:Y(s),r:15,fill:"none","stroke-width":2,style:"stroke:var(--ink)"});
       const ls=[""];for(const x of s.name.split(" "))(ls.at(-1)+" "+x).length>Math.min(cw,112)/7.4&&ls.at(-1)?ls.push(x):ls[ls.length-1]=(ls.at(-1)+" "+x).trim();
       ls.splice(3);if(you(s))ls.push(need(s));ends[s.key]=Y(s)+20+ls.length*15;sv(g,"rect",{x:X(s)-42,y:Y(s)+12,width:84,height:6+ls.length*15,fill:"transparent"});ls.forEach((x,i)=>{sv(g,"text",{x:X(s),y:Y(s)+27+i*15,class:s.status+(you(s)?" you":"")}).textContent=x});
-      g.querySelectorAll("[data-s]").forEach(e=>{delete e.dataset.b;delete e.dataset.s});peek(sec,g,s,U);const id="step:"+s.id,tap=e=>!more1(e)&&U.hi&&hit(s,U.hi)&&!on(U,id)?toggle(s):select(U,id,all,more1(e));g.onclick=tap;g.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();tap(e)}}}
+      g.querySelectorAll("[data-s]").forEach(e=>{delete e.dataset.b;delete e.dataset.s});peek(sec,g,s,U);const id="step:"+s.id,tap=e=>select(U,id,all,more1(e));g.onclick=tap;g.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();tap(e)}}}
     lay=()=>notes(svg,X,Y,cw,W);
     touch(box,svg,U,L)};
   // The view, kept across redraws: how far the chart is moved, and its zoom. Hiding the others has a view of its own.
