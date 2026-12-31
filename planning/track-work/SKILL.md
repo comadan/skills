@@ -7,11 +7,11 @@ description: Keeps a live page of a plan's steps, showing what the user agreed t
 
 ## How it works
 
-The user follows the work on a web page called "Plans and progress". It shows each plan's steps, what's done, what's running, how much time is left, and any question for the user. The goal is for the user to understand the status in a few seconds.
+The user follows the work on a web page called "Plan and progress". It shows the plan's steps, what's done, what's running, how much time is left, and any question for the user. The goal is for the user to understand the status in a few seconds.
 
-Each plan is saved as JSON, separately from the page. The page loads the plans, draws them, and shows any change by itself. To update the status, save the plan again.
+The plan is saved as JSON, separately from the page. The page loads the plan, draws it, and shows any change by itself. To update the status, save the plan again. One page can show several plans.
 
-The plans are saved in one of two places:
+The plan is saved in one of two places:
 
 - **Claude artifact:** in the artifact's database, on claude.ai's servers. The coordinator changes it with the artifact tools.
 - **Anywhere else:** in a file called `plans.json`, next to the page. The coordinator edits the file.
@@ -88,9 +88,9 @@ The page works out the progress bars and the likely finish from the hours, start
 
 ### 1. Set up the page
 
-Use the user's "Plans and progress" page if they have one. Otherwise, set one up from [assets/page.html](assets/page.html) ([copy on GitHub](https://raw.githubusercontent.com/comadan/skills/main/planning/track-work/assets/page.html)):
+Use the user's "Plan and progress" page if they have one. Otherwise, set one up from [assets/page.html](assets/page.html) ([copy on GitHub](https://raw.githubusercontent.com/comadan/skills/main/planning/track-work/assets/page.html)):
 
-- **Claude artifact:** publish the page, then turn on its database with these rules, so that anyone who can open the page can read the plans and only the owner can change them: `{"db": {"rules": [{"path": "plans", "read": "view", "write": "owner"}]}}`
+- **Claude artifact:** publish the page, then turn on its database with these rules, so that anyone who can open the page can read the plan and only the owner can change it: `{"db": {"rules": [{"path": "plans", "read": "view", "write": "owner"}]}}`
 - **Anywhere else:** put the page and `plans.json` in one folder, and serve the folder with any web server, like `python3 -m http.server --bind 127.0.0.1`.
 
 ### 2. Add the plan
