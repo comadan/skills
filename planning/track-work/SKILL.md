@@ -35,6 +35,7 @@ A plan has:
 - **Hours:** the first estimate for the whole plan, which stays the same so the user can see if the work is running late
 - **Updated:** when the plan was last saved
 - **Steps:** the work, in order
+- **Details (optional):** a paragraph or two on what the work is and why we're doing it, which the page shows when the user clicks "More"
 
 Each step has:
 
@@ -49,7 +50,7 @@ A step can also have:
 
 - **Progress:** a count, like "312 of 750 rounds"
 - **Question:** something the user needs to decide
-- **Details:** anything else worth knowing, which the page shows when the user clicks the step
+- **Details:** what we're doing in this step and why, in a paragraph or two, which the page shows when the user clicks the step
 
 Here's a plan with two steps:
 
