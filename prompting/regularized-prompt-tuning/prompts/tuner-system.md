@@ -10,7 +10,7 @@ The instructions have two parts: a system prompt, and a user prompt that is sent
 
 Return {{COUNT}} edits. Each one is applied to the current prompts on its own and tried separately, and at most one is kept. Make them different ideas.
 
-An edit can be any size, from one word to a restructure of both prompts. It can add, rewrite, merge, move or delete instructions.
+An edit can be any size, from one line to restructuring the prompts or taking a new approach to the task. It can add, rewrite, merge, move or delete instructions.
 
 Text between `<!-- locked -->` and `<!-- /locked -->` is fixed and costs nothing. Copy it word for word, markers included, in the same prompt and order.
 
