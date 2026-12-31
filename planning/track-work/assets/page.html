@@ -1,421 +1,1467 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Plan and progress</title>
-<meta name="claude:search" content="A live page for planned and running work. Each step is one line with its place in a dependency graph, a progress bar, the time it should take and whether it is agreed. A coloured box at the top shows any question that needs an answer. Select a step for its details. Similar to a project tracker, roadmap or compact Timeline chart.">
+<meta name="claude:search" content="A live page for planned and running work. Each step is one line with its place in a dependency graph, a progress bar, the time it should take and whether it is agreed. A coloured box at the top shows any question that needs an answer. Select a step for its details. Similar to a project tracker, roadmap or compact Gantt chart.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#141517);--ink:light-dark(#141517,#f1f2f3);--dim:light-dark(#5b5f66,#a3a8b0);--line:light-dark(#b4b8be,#5c6169);--track:light-dark(#e9eaec,#2b2d31);--hot:#ff4f00;--hottext:light-dark(#bd3a00,#ff8a55);
---b0:light-dark(#257de0,#338ced);--b1:light-dark(#00b894,#00a888);--b2:light-dark(#f2a600,#d28e05);--b3:light-dark(#ee7fac,#e24d8b);--b4:light-dark(#008a17,#0aac23);--b5:light-dark(#6a4ce2,#9887ef);--b6:light-dark(#82878f,#858b94)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Geist,Inter,system-ui,sans-serif;padding:28px max(16px,5vw) 40px;overflow-x:clip}
-main,footer{max-width:900px;margin:auto}
-section+section{margin-top:52px}
-h1{font-size:clamp(24px,4vw,30px);line-height:1.15;font-weight:600;letter-spacing:-.015em;margin:0 0 6px}
-.big{font-size:18px;font-weight:500;margin:0 0 2px}
-.goal{margin:0 0 10px;color:var(--dim);max-width:68ch}.link{border:0;background:none;padding:4px 0;font:inherit;font-weight:500;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}.link:focus-visible{outline:2px solid var(--ink)}.big span{font-size:16px;font-weight:400;color:var(--dim)}
-.sum{margin:0;color:var(--dim)}.sum b{font-weight:500;color:var(--ink)}.sum.last{margin-bottom:18px}
-.needs{border:1.5px solid var(--hot);border-radius:8px;background:none;color:var(--hottext);font:inherit;font-size:15px;font-weight:500;padding:6px 12px;cursor:pointer}.needs:hover,.needs[aria-pressed=true]{background:color-mix(in srgb,var(--hot) 14%,var(--bg))}.needs:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-.sum .link.warn{font-size:inherit;color:var(--hottext);padding:0}
-.ask{background:color-mix(in srgb,var(--hot) 9%,var(--bg));border-radius:10px;padding:12px 16px;margin:0 0 18px}.ask b{display:block;font-weight:600;color:var(--hottext)}.ask div{margin-top:4px}.ask a{color:inherit;font-weight:600}
-.steps{position:relative}.steps>svg{position:absolute;left:0;top:0;height:100%;overflow:visible;pointer-events:none}
-.row{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) 148px;gap:4px 18px;align-items:center;width:100%;min-height:56px;padding:6px 8px;margin:0;border:0;border-radius:8px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
-.row:hover{background:color-mix(in srgb,var(--track) 45%,transparent)}.row:focus-visible{outline:2px solid var(--ink)}
-.name{font-size:17px}.running .name{font-weight:600}.done .name,.done .time{color:var(--dim)}
-.ok{font-size:14px;color:var(--dim)}.warn{color:var(--hottext);font-weight:500}.time{text-align:right;font-variant-numeric:tabular-nums}.running .time{font-weight:600}
-.bar{height:14px;border-radius:7px;background:var(--track);overflow:hidden}.bar i{display:block;height:100%;border-radius:7px;background:var(--c)}
-.bar i.guess{background:repeating-linear-gradient(115deg,var(--c) 0 5px,color-mix(in srgb,var(--c) 45%,var(--bg)) 5px 9px)}
-.cnt{font-size:14px;color:var(--dim);font-variant-numeric:tabular-nums}
-.more{padding:0 8px 14px;font-size:15px;color:var(--dim);max-width:62ch}.more p{margin:0 0 10px}.more ul{margin:0 0 6px;padding:0;list-style:none}.more a{color:inherit}
-/* Branches and views */
-.tools{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;margin:0 0 12px}.views{display:flex;border:1px solid var(--line);border-radius:8px;padding:2px}.views button{border:0;border-radius:6px;background:none;color:var(--dim);font:inherit;font-size:15px;padding:5px 12px;min-height:34px;cursor:pointer}.views button[aria-pressed=true]{background:var(--track);color:var(--ink);font-weight:500}.views button:focus-visible{outline:2px solid var(--ink)}.tools .link{font-size:15px;font-weight:400;padding:6px 0}
-.sw{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:8px;background:var(--c)}
-.hit{fill:none;stroke:transparent;pointer-events:stroke;cursor:pointer}svg [data-b]{outline:none}svg circle[data-b],svg .dia[data-b]{pointer-events:all;cursor:pointer}svg .h .v,svg [data-b]:focus-visible .v{stroke-width:5.5}svg .lp.h .v,svg .lp:focus-visible .v{stroke-width:3.5}.map .lp[data-b] text{pointer-events:all;cursor:pointer}
-.tip{position:absolute;z-index:4;pointer-events:none;background:var(--ink);color:var(--bg);font-size:14px;font-weight:500;padding:4px 9px;border-radius:6px;white-space:nowrap;transform:translate(14px,-50%)}
-.note{position:absolute;box-sizing:border-box;border-top:3px solid var(--c);padding:8px 4px 10px;font-size:14px;line-height:1.4}.note b{display:block;margin:0 0 2px;font-size:15px;font-weight:600;line-height:1.3}.note p{margin:0 0 6px;color:var(--dim)}.note p.warn{color:var(--hottext)}.note .more{padding:0}.stem{fill:none;stroke-width:1.5}
-.below{margin-top:14px;border-top:1px solid var(--line);padding-top:6px}.about{font-size:15px;max-width:68ch;margin:10px 0 12px}.about p{margin:0 0 6px}.steps .about{margin:6px 0 10px;padding:0 6px}.tip.wide{white-space:normal;width:max-content;max-width:270px;font-weight:400;line-height:1.4;padding:7px 11px}.tip b{display:block;font-weight:600}
-
-.pickd,.pickh{height:32px;display:flex;gap:0 16px;align-items:baseline;white-space:nowrap;margin:0 0 6px;color:var(--dim)}.pickh{font-size:15px;align-items:center}.pickd>*{flex:none}.pickd b{flex:none;max-width:calc(100% - 270px);overflow:hidden;text-overflow:ellipsis;font-size:18px;font-weight:600;color:var(--ink)}.pickd .sum2{flex:0 1000 auto;min-width:0;display:flex;flex-wrap:wrap;gap:0 5px;height:24px;overflow:hidden}.pickd .link{font-size:15px;font-weight:400}@media(max-width:600px){.pickd .sum2{max-width:calc(100% - 180px)}.pickd{flex-wrap:wrap;height:58px;align-content:flex-start}.pickh{height:58px;align-items:flex-start;white-space:normal;line-height:1.35}.pickd b{flex:1 0 100%;max-width:100%}.pickd .sum2{flex:0 1 auto}}
-.off{opacity:.4}.row.off:hover,.row.off:focus-within{opacity:.85}
-.gb.again{border-style:dashed}.gb.again.tiny{color:transparent}.lpl{font-size:14px!important;color:var(--dim)!important}.lpr .gb{height:24px;font-size:13px;font-weight:400}.lpr .gb.ghost{line-height:21px}.gantt{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);margin-top:4px}.lb{display:flex;align-items:center;border:0;border-top:1px solid var(--track);background:none;color:inherit;font:inherit;font-size:15px;font-weight:500;text-align:left;padding:0 12px 0 0;max-width:130px}button.lb{cursor:pointer}button.lb:hover{text-decoration:underline;text-underline-offset:3px}.lb:focus-visible{outline:2px solid var(--ink)}.lb .sw{flex:none}.lb.solo{max-width:min(34vw,230px);font-weight:400;line-height:1.25}
-.gt{position:relative;border-top:1px solid var(--track)}.gb{position:absolute;height:32px;border:1.5px solid var(--c);border-radius:6px;padding:0 7px;background:none;color:inherit;font:inherit;font-size:14px;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer}.gb.done{background:var(--track);border-color:transparent;color:var(--dim)}.gb.running{background:color-mix(in srgb,var(--c) 9%,var(--bg));font-weight:600}.gb.hot{border:2.5px solid var(--hot)}.gb.maybe{border-style:dashed}.gb.tiny{color:transparent}.gb.sel,.gb:focus-visible{outline:2px solid var(--ink);outline-offset:1px}.gb.dec{width:20px!important;height:20px;margin:6px 0 0 -10px;padding:0;border:3px solid var(--ink);border-radius:2px;background:var(--bg);transform:rotate(45deg);z-index:2}
-.gt .gb{z-index:1}.gx{position:absolute;line-height:32px;font-size:14px;color:var(--dim);white-space:nowrap;pointer-events:none}.nowl{position:absolute;top:0;bottom:0;width:2px;background:var(--ink);pointer-events:none}.ax{position:relative;height:28px;border-top:1px solid var(--track);font-size:14px;color:var(--dim)}.ax span{position:absolute;top:3px;transform:translateX(-50%)}.ax .nw{color:var(--ink);font-weight:600}
-.zoom{display:flex;margin-left:auto;border:1px solid var(--line);border-radius:8px;padding:2px}.zoom button{border:0;border-radius:6px;background:none;color:var(--ink);font:inherit;font-size:15px;min-width:34px;min-height:34px;padding:0 10px;cursor:pointer}.zoom button:hover{background:var(--track)}.zoom button:focus-visible{outline:2px solid var(--ink)}@media(max-width:600px){.zoom{order:1}.needs{order:2}}
-.map{cursor:grab;touch-action:pan-y;overflow:hidden;position:relative;padding-bottom:6px;width:max(100%,min(1180px,90vw));left:50%;transform:translateX(-50%)}.map.free{touch-action:none}.row,.gb,.lb,.map{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.note{-webkit-user-select:text;user-select:text}.map.drag,.map.drag *{cursor:grabbing!important;user-select:none}.map svg{display:block;user-select:none}.note{cursor:auto;touch-action:auto}.map text{font-size:13px;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px;text-anchor:middle;pointer-events:none}.map text.done{fill:var(--dim)}.map text.running{font-weight:600}.map .st{cursor:pointer}.map .st:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
-section{position:relative}svg [aria-pressed=true] .v:not(.off){stroke-width:5}svg .lp[aria-pressed=true] .v{stroke-width:3}.peek{width:max-content!important;max-width:min(300px,calc(100vw - 32px));padding:8px 12px!important;font-size:14px;pointer-events:none}.peek b{font-weight:600}.peek p{margin:2px 0 0;color:var(--dim)}.peek p.warn{color:var(--hottext)}.card{position:absolute;z-index:5;width:min(340px,calc(100vw - 32px));box-sizing:border-box;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 24px rgb(0 0 0/.18);padding:12px 14px}.card h2{font-size:17px;font-weight:600;margin:0 30px 4px 0}.card .more{padding:0}.card .x{position:absolute;top:4px;right:4px;width:36px;height:36px;border:0;background:none;color:var(--dim);font:inherit;font-size:20px;cursor:pointer}.card .x:focus-visible{outline:2px solid var(--ink)}
-/* Steps that need the person: an outlined row, and a question mark on the dot. */
-.row.you{box-shadow:inset 0 0 0 1.5px var(--hot);background:color-mix(in srgb,var(--hot) 9%,transparent)}.row.you+.row.you{margin-top:4px}.gb.hot{background:var(--hot);color:#141517;font-weight:600}.gb.hot.tiny{color:transparent}.gb.hot.tiny::after{content:"?";position:absolute;inset:0;color:#141517;font-weight:700;line-height:27px;text-align:center}.gx.hot{color:var(--hottext);font-weight:600}.gb.ghost{box-sizing:border-box;line-height:29px}span.ghost{cursor:default}button.ghost:hover{border-color:var(--ink);color:var(--ink)}.gb.again{border-width:1.5px;color:var(--dim);background:none}.key{margin:12px 0 0;font-size:14px;color:var(--dim)}.key b{display:inline-block;width:20px;border-radius:5px;background:var(--hot);color:#141517;text-align:center;font-weight:700;margin-right:6px}.gb.dec.hot{border-color:var(--hot)}.gb.dec.hot::after{content:"?";position:absolute;inset:0;transform:rotate(-45deg);font-size:12px;font-weight:700;line-height:14px;text-align:center;color:#141517}.map text.you{fill:var(--hottext);font-weight:600}
-svg [data-s]{pointer-events:all;cursor:pointer}svg [data-s]:hover,.map .st:hover circle:first-of-type,.map .st:hover .dia{stroke-width:6}
-footer{margin-top:26px;font-size:14px;color:var(--dim)}
-@media(max-width:600px){.row{grid-template-columns:minmax(0,1fr) auto;padding-block:9px}.mid{grid-column:1/-1;order:3}.time{align-self:start}}
-</style></head><body>
-<main id="main"><p id="msg">Loading…</p></main><footer id="foot"></footer>
-<script>
-{
-const $=i=>document.getElementById(i),H=36e5,open=new Set(),ui={};
-let plans=null;
-const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
-const paras=t=>String(t||"").split(/\n\s*\n/).filter(x=>x.trim());
-const ms=t=>Date.parse(t)||0,num=x=>Number(x)||0;
-const half=x=>{const r=x<10?Math.round(x*2)/2:Math.round(x);return Math.floor(r)+(r%1?"½":"")||"0"};
-const span=(a,b)=>{if(b<1)return a*60<5?`under ${Math.max(5,Math.ceil(b*12)*5)} min`:`${Math.round(a*12)*5}–${Math.ceil(b*12)*5} min`;
-  if(a<.25)return `under ${half(b).replace(/^0/,"")} hour${b>1?"s":""}`;const x=half(a).replace(/^0(?=½)/,""),y=half(b);return x===y?`${x} hour${y==="½"||y==="1"?"":"s"}`:`${x}–${y} hour${y==="1"?"":"s"}`};
-// Steps come out in time order: what's done, then what's running, then what comes next. A step never comes before one it waits for.
-// pick says which way each open decision goes. Steps that belong to another option are left out.
-function derive(plan,now,pick={}){
-  const src=plan.steps||[],decs=src.filter(s=>s.options),way=d=>d.chosen||pick[d.name],m={},list=[];
-  const wait=src.map((s,i)=>({...s,id:s.name,i,b:s.branch||""})).filter(s=>!s.if||decs.every(d=>!d.options.includes(s.if)||!way(d)||way(d)===s.if));
-  const known=new Set(wait.map(s=>s.id));
-  for(const s of wait){
-    const h=[].concat(s.hours??0),g=/^\s*([\d.,]+) of ([\d.,]+)\s*(.*)$/.exec(s.progress||"")||[],n=x=>num((x||"").replace(/,/g,""));
-    s.low=num(h[0]);s.high=Math.max(s.low,num(h[1]));s.needs=[].concat(s.after||[]).filter(i=>known.has(i)&&i!==s.id);s.count=n(g[1]);s.total=n(g[2]);s.maybe=!!s.if&&decs.some(d=>d.options.includes(s.if)&&!d.chosen);
-    const live=s.status==="running",el=s.started?(now-ms(s.started))/H:0,c=s.count,t=s.total;
-    s.counted=s.status==="done"||t>0;s.f=s.status==="done"?1:t?Math.min(1,c/t):live?Math.min(.95,el/((s.low+s.high)/2||1)):0;
-    let a=s.low,b=s.high;
-    if(live){a=Math.max(0,s.low-el);b=s.high-el;
-      if(t&&s.f>=.05){const at=plan.updated?(ms(plan.updated)-ms(s.started))/H:el,r=at/s.f-el;a=Math.max(0,r*.85);b=Math.max(.1,r*1.15)}
-      s.late=b<=0;s.over=-b;if(s.late)b=0}
-    if(s.status==="done")a=b=0;
-    s.a=a;s.b1=b}
-  while(wait.length){
-    let ok=wait.filter(s=>s.needs.every(i=>m[i]));if(!ok.length){ok=[wait[0]];ok[0].needs=ok[0].needs.filter(i=>m[i])}
-    for(const s of ok){const p=s.needs.map(i=>m[i]);s.e0=s.a*H+Math.max(now,...p.map(x=>x.e0));s.e1=s.b1*H+Math.max(now,...p.map(x=>x.e1));s.own=Math.max(now,(s.e0+s.e1)/2);s.sets=[];
-      const q=s.repeat;if(q){const body=[],seen=i=>{const x=i===s.id?s:m[i];if(x&&!body.includes(x)&&(i===q.from||i===s.id||reach(x,q.from))){body.push(x);if(i!==q.from)x.needs.forEach(seen)}},reach=(x,to)=>x.id===to||x.needs.some(n=>m[n]&&reach(m[n],to));seen(s.id);s.body=body;if(s.status!=="done"){s.more=Math.max(0,(q.max||(q.round||1)+1)-(q.round||1));s.e1+=s.more*H*(q.from&&m[q.from]?body.reduce((t,x)=>t+x.high*(x.reps||1),0):s.high)}}
-      s.at=s.started&&s.status!=="planned"?ms(s.started):s.status==="done"?Math.max(0,...p.map(x=>x.at)):Math.max(now,...p.map(x=>(x.e0+x.e1)/2))}
-    const s=ok.sort((x,y)=>(y.status==="done")-(x.status==="done")||x.at-y.at||x.i-y.i)[0];m[s.id]=s;list.push(s);for(const x of s.body||[]){x.reps=(x.reps||1)*(s.repeat.max||2);if(s.body.length>1)x.sets.push("loop:"+s.id)}wait.splice(wait.indexOf(s),1)}
-  list.by=m;list.names=[...new Set(src.map(s=>s.branch).filter(b=>b&&list.some(s=>s.b===b)))];
-  const all=[...new Set(src.map(s=>s.branch).filter(Boolean))];list.color=b=>b?`var(--b${Math.min(6,all.indexOf(b))})`:"var(--line)";
-  // For steps without a named branch, a line is a run of steps up to where it splits or joins another.
-  {const named=list.names.length,kids=s=>list.filter(x=>x.needs.includes(s.id)),key={};for(const s of list)if(!s.b){const p=s.needs.length===1&&m[s.needs[0]];key[s.id]=p&&!p.b&&kids(p).length===1?key[p.id]:"line:"+s.id}
-    if(named||new Set(Object.values(key)).size>1)for(const s of list)if(!s.b){s.line=key[s.id];s.sets.push(s.line);s.out=kids(s).length===1}}
-  for(const s of list)s.end=s.finished&&s.status==="done"?ms(s.finished):s.status==="done"?Math.min(now,s.at+(s.low+s.high)/2*H,...list.filter(x=>x.needs.includes(s.id)&&x.status!=="planned").map(x=>x.at)):Math.max(now,(s.e0+s.e1)/2);
-  return list}
-// What needs the person now: a question to answer or a step to agree to.
-const pct=s=>s.status==="running"&&s.total?`${Math.round(100*s.f)}% · `:"";
-const round=p=>p.round?`round ${p.round}${p.max?" of up to "+p.max:""}`:"";
-const loop=s=>{const p=s.repeat;return p?`${p.from&&p.from!==s.id?"Back to "+p.from:"Repeats"}${p.until?" until "+p.until:""}`:""};
-const turns=s=>{const p=s.repeat,u=p.until?"until "+p.until:"",n=round(p);return n?n[0].toUpperCase()+n.slice(1)+(u?", "+u:""):"Repeats"+(u?" "+u:"")};
-const need=s=>s.question?"input needed":"approval needed";
-// What is selected is a branch, a loop ("loop:" and its last step) an unnamed line ("line:" and its first step), or steps that need the person ("you:" for all, "you:input" or "you:approval").
-// U.hi lists what is selected: branch names, "line:", "loop:" or "step:" with a step's name, "shared:" for the steps outside every branch, or "you:" for the steps that need the person.
-const holds=(s,k)=>k.startsWith("you:")?you(s)&&(k==="you:input"?!!s.question:k!=="you:approval"||!s.agreed):s.b===k||k==="shared:"&&!s.b||s.sets.includes(k)||k==="step:"+s.id,hit=(s,hi)=>!hi||[].concat(hi).some(k=>holds(s,k)),on=(U,k)=>!!U.hi?.includes(k),more1=e=>e.shiftKey||e.metaKey||e.ctrlKey,isSet=hi=>/^(loop|line|you|step|shared):/.test(hi||""),edge=(p,s)=>p.out?p.line:s.line;
-const title=(L,hi)=>{if(Array.isArray(hi)){const T=hi.map(k=>title(L,k));return T.length>3?`${T.slice(0,2).join(", ")} and ${T.length-2} more`:T.length>1?`${T.slice(0,-1).join(", ")} and ${T.at(-1)}`:T[0]}if(hi.startsWith("step:"))return hi.slice(5);if(hi==="shared:")return "Shared steps";if(!isSet(hi))return hi;if(hi.startsWith("you:"))return {"you:input":"Input needed","you:approval":"Approval needed"}[hi]||"Action needed";if(hi.startsWith("loop:"))return "↻ "+turns(L.by[hi.slice(5)]);const S=L.filter(s=>hit(s,hi));return S[0].name+(S.length>2?" → …":"")+(S.length>1?" → "+S.at(-1).name:"")};
-const you=s=>s.status!=="done"&&(!!s.question||!s.agreed);
-const waits=(s,L)=>s.needs.map(i=>L.by[i]).filter(p=>p.status!=="done");
-const names=S=>{const n=S.map(s=>s.name);return n.length>3?`${n.slice(0,2).join(", ")} and ${n.length-2} more`:n.join(", ").replace(/, ([^,]*)$/," and $1")};
-const day=t=>{const d=new Date(t),n=new Date(),k=Math.round((new Date(d).setHours(0,0,0,0)-new Date(n).setHours(0,0,0,0))/864e5);
-  return k<=0?"today":k===1?"tomorrow":d.toLocaleDateString(undefined,k<7?{weekday:"long"}:{month:"short",day:"numeric"})};
-function headline(L,plan,now){
-  if(L.every(s=>s.status==="done"))return "Done";
-  const ds=L.filter(s=>s.options&&!s.chosen).slice(0,4),end=pick=>Math.max(...derive(plan,now,pick).map(s=>s.end));
-  if(ds.length){
-    let ways=[{}];for(const d of ds)ways=ways.flatMap(w=>d.options.map(o=>({...w,[d.name]:o})));
-    const T=ways.map(end),lo=day(Math.min(...T)),hi=day(Math.max(...T));
-    if(lo!==hi)return "Likely done "+(ds.length===1?ds[0].options.map((o,i)=>`${day(T[i])} with ${o}`).join(", or "):`${lo} to ${hi}, depending on the decisions`);
-    return "Likely done "+lo}
-  const e0=Math.max(...L.map(s=>s.e0)),e1=Math.max(...L.map(s=>s.e1)),a=day(e0),b=day(e1);
-  return a===b?`Likely done ${a}`:`Likely done ${a} or ${b}`.replace(/(\w+ \d+) or (\w+ \d+)/,"$1 to $2")}
-// Lanes: a step continues a lane it depends on when nothing else sits in between, otherwise it opens the lowest free one.
-// With named branches, each branch keeps one lane, and steps without a branch stay in the first one.
-function lanes(L){
-  if(L.names?.length)return branchLanes(L);
-  const at={},used=[],edges=[],free=(l,a,b,by)=>!used.some(u=>u[0]===l&&u[3]!==by&&u[1]<b&&u[2]>a);
-  L.forEach((s,r)=>{
-    const ps=s.needs.map(i=>at[i]).filter(Boolean).sort((a,b)=>a.l-b.l),last=Math.max(r,...L.map((x,i)=>x.needs.includes(s.id)?i:0));
-    let l=ps.find(p=>free(p.l,p.r,r+.5,p.s.id))?.l;
-    if(l==null)for(l=0;!free(l,Math.min(r-.5,...ps.map(p=>p.r)),last+.1);)l++;
-    // Each line runs down its parent's lane if that is clear, otherwise down the child's.
-    for(const p of ps){const own=p.l===l||free(p.l,p.r,r,p.s.id);edges.push([p,{r,l,s},own]);if(!own)used.push([l,p.r,r,s.id])}
-    used.push([l,r-.5,Math.max(r+.4,last-.1),s.id]);at[s.id]={r,l,s}});
-  return {at,edges,n:1+Math.max(0,...Object.values(at).map(x=>x.l))}}
-// Whether the list draws a line between two steps. Waiting for a step in the middle of another branch is written in the row instead.
-const drawnIn=L=>{const ends=b=>{const S=L.filter(s=>s.b===b);return[S[0],S.at(-1)]},starts=s=>s.b&&ends(s.b)[0]===s;return{starts,drawn:(p,s)=>p.b===s.b||starts(s)||!p.b||!s.b||ends(p.b)[1]===p}};
-function branchLanes(L){
-  const at={},edges=[],used=[],row={},of={},k=s=>s.b||s.line;L.forEach((s,r)=>row[s.id]=r);
-  const {starts,drawn}=drawnIn(L);
-  // Steps without a branch use the first free lane. Named branches start from the second one.
-  for(const b of new Set([...L.filter(s=>!s.b).map(k),...L.names])){const S=L.filter(s=>k(s)===b),named=L.names.includes(b),R=S.flatMap(s=>[row[s.id],...named?s.needs.filter(i=>i in row&&drawn(L[row[i]],s)).map(i=>row[i]):[],...L.filter(x=>x.needs.includes(s.id)&&drawn(s,x)&&(named||!starts(x))).map(x=>row[x.id])]),a=Math.min(...R),z=Math.max(...R);
-    let l=+named;while(used.some(u=>u[0]===l&&u[1]<z&&u[2]>a))l++;used.push([l,a,z]);of[b]=l}
-  L.forEach((s,r)=>{at[s.id]={r,l:of[k(s)],s};for(const i of s.needs){const p=at[i];if(!p||!drawn(p.s,s))continue;
-    // A line leaves its parent at once when a branch starts, and joins at the end when a branch finishes.
-    edges.push([p,at[s.id],!starts(s)])}});
-  return{at,edges,n:1+Math.max(...Object.values(of))}}
-function rail(box,G){
-  const svg=box.querySelector("svg"),w=G.w,X=l=>10+l*w,L=G.L,U=G.u;
-  const ys=[...box.querySelectorAll(".row")].map(r=>{const n=r.querySelector(".name").getBoundingClientRect();return r.offsetTop+n.top-r.getBoundingClientRect().top+Math.min(n.height,26)/2});
-  svg.replaceChildren();svg.setAttribute("width",(G.n+1)*w+G.deep);const by={};
-  const grp=b=>by[b]??=branchGroup(svg,b,G);
-  for(const[p,c,own]of G.edges){const x=X(p.l),y=ys[p.r],u=X(c.l),v=ys[c.r],k=Math.min(26,(v-y)/2),b=c.s.b&&!own?c.s.b:p.s.b||c.s.b,g=grp(b||edge(p.s,c.s)||"");
-    const d=x===u?`M${x} ${y}V${v}`:own?`M${x} ${y}V${v-k}C${x} ${v-k/3} ${u} ${v-k*.7} ${u} ${v}`:`M${x} ${y}C${x} ${y+k*.7} ${u} ${y+k/3} ${u} ${y+k}V${v}`;
-    line(g,d,b,p.s.maybe&&b===p.s.b||c.s.maybe&&b===c.s.b,w,L);if(U.hi&&!on(U,g.dataset.b)&&!(hit(p.s,U.hi)&&hit(c.s,U.hi)))fade(g)}
-  for(const[s,n]of G.loops||[]){const a=G.at[s.id],z=G.at[s.repeat.from],x=X(G.n)+2+n*11,p=ys[a.r],q=ys[z.r]+n*7;arrow(svg,`M${X(a.l)+11} ${p}H${x-8}Q${x} ${p} ${x} ${p-8}V${q+8}Q${x} ${q} ${x-8} ${q}H${X(z.l)+15}`,X(z.l)+13,q,-90,s,G)}
-  for(const b of U.hi||[])if(by[b])svg.append(by[b]);
-  for(const{r,l,s}of Object.values(G.at)){let g=svg;if(!hit(s,U.hi)){sv(svg,"circle",{cx:X(l),cy:ys[r],r:7,style:"fill:var(--bg)"});g=sv(svg,"g",{class:"off"})}dot(g,X(l),ys[r],s,L)}
-  touch(box,svg,U,L)}
-const NS="http://www.w3.org/2000/svg",sv=(p,t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p.append(e);return e};
-function branchGroup(svg,b,G){return b?sv(svg,"g",{"data-b":b,id:`g-${G.key}-${isSet(b)?b:G.L.names.indexOf(b)}`,tabindex:0,role:"button","aria-label":title(G.L,b)+(isSet(b)?"":" branch"),"aria-pressed":on(G.u,b)}):sv(svg,"g",{})}
-// Loops that overlap sit side by side, with the inner one closest.
-const nest=(S,at)=>{const out=[];return S.map(s=>[s,...[at(s),at(s.repeat.from)].sort((a,b)=>a-b)]).sort((a,b)=>a[2]-a[1]-b[2]+b[1]).map(([s,a,z])=>{let n=0;for(const o of out)if(o[0]<=z&&o[1]>=a)n=Math.max(n,o[2]+1);out.push([a,z,n]);return[s,n]})};
-// A loop is a dashed arrow back to its first step. A loop with more than one step can be selected.
-const fade=g=>[...g.querySelectorAll(".v")].at(-1).classList.add("off");
-function arrow(g,d,x,y,turn,s,G){const id="loop:"+s.id,can=s.sets.includes(id),hi=G.u.hi,k=sv(g,"g",{class:"lp"+(on(G.u,id)?"":s.status==="done"||!(s.body||[s]).every(x=>hit(x,hi))?" off":""),...can&&{"data-b":id,id:`g-${G.key}-loop-${s.i}`,tabindex:0,role:"button","aria-label":title(G.L,id).slice(2)+", loop","aria-pressed":on(G.u,id)}});
-  sv(k,"path",{d,class:"v",fill:"none","stroke-width":2,"stroke-dasharray":"5 4",style:"stroke:var(--ink)"});sv(k,"path",{d:"M0 0l-5 -8h10z",transform:`translate(${x} ${y}) rotate(${-turn})`,style:"fill:var(--ink)"});if(on)sv(k,"path",{d,class:"hit","stroke-width":20});return k}
-function line(g,d,b,maybe,hit,L){sv(g,"path",{d,class:"v",fill:"none","stroke-width":b?3.5:2.5,"stroke-linecap":"round","stroke-dasharray":maybe?"1 7":"",style:`stroke:${!b&&g.getAttribute("aria-pressed")==="true"?"var(--ink)":L.color(b)}`});if(g.dataset.b)sv(g,"path",{d,class:"hit","stroke-width":Math.min(20,hit)})}
-function dot(svg,x,y,s,L){
-  const on=s.status==="running",dn=s.status==="done",bad=s.status==="stuck"||you(s),b={...s.b&&{"data-b":s.b},"data-s":s.key},c=L.color(s.b);
-  if(you(s))sv(svg,"ellipse",{cx:x,cy:y,rx:17,ry:17,style:"fill:color-mix(in srgb,var(--hot) 24%,var(--bg));pointer-events:none"});
-  const ask=()=>{if(you(s))sv(svg,"text",{x,y:y+4.5,"text-anchor":"middle",class:"q",style:`font-size:13px;font-weight:700;stroke:none;pointer-events:none;fill:var(--hottext)`}).textContent="?"};
-  if(s.options){sv(svg,"path",{...b,class:"dia",d:you(s)?`M${x} ${y-14}l14 14l-14 14l-14 -14z`:`M${x} ${y-11}l11 11l-11 11l-11 -11z`,"stroke-width":3,style:`fill:var(${dn?"--ink":"--bg"});stroke:var(${bad?"--hot":"--ink"})`});return ask()}
-  sv(svg,"circle",{...b,cx:x,cy:y,r:you(s)?10:on||bad?9:7.5,"stroke-width":s.b?3:2.5,style:`fill:${dn?c:"var(--bg)"};stroke:${bad?"var(--hot)":on&&!s.b?"var(--ink)":c}`});if(on&&!you(s))sv(svg,"circle",{cx:x,cy:y,r:4.5,style:`fill:${bad?"var(--hot)":s.b?c:"var(--ink)"};pointer-events:none`});ask();
-  if(dn)sv(svg,"path",{d:`M${x-3.5} ${y}l2.5 3 4.5-5.5`,fill:"none","stroke-width":2,style:"stroke:var(--bg);pointer-events:none"})}
-// Point at a branch to see its name. Select it to bring its steps to the top.
-function touch(box,svg,U,L){
-  const find=e=>e.target.closest?.("[data-b]")?.dataset.b,clear=()=>{box.querySelector(".tip")?.remove();svg.querySelectorAll(".h").forEach(g=>g.classList.remove("h"))};
-  const show=(b,x,y)=>{clear();if(!b)return;const t=el("div","tip"),i=first(U.info(b)),w=box.clientWidth;t.append(...i?[el("b","",title(U.L,b)),i]:[title(U.L,b)]);if(i)t.classList.add("wide");box.append(t);t.style.left=(i&&x+t.offsetWidth+16>w?Math.max(0,x-t.offsetWidth-28):x)+"px";t.style.top=Math.max(t.offsetHeight/2,y)+"px";svg.querySelectorAll("g[data-b]").forEach(g=>g.dataset.b===b&&g.classList.add("h"))};
-  svg.onpointermove=e=>{const r=box.getBoundingClientRect();show(find(e),e.clientX-r.left,e.clientY-r.top)};svg.onpointerleave=clear;
-  svg.onclick=e=>{const b=find(e),s=e.target.dataset.s;if(s)$("s-"+s).dispatchEvent(new MouseEvent("click",{bubbles:true,shiftKey:more1(e)}));else if(b)select(U,b,L,more1(e))};
-  svg.onfocusin=e=>{const b=find(e),r=box.getBoundingClientRect(),q=e.target.getBoundingClientRect();if(b&&e.target.matches(":focus-visible"))show(b,q.right-r.left,q.top-r.top+20)};svg.onfocusout=clear;
-  svg.onkeydown=e=>{const b=find(e);if(b&&(e.key==="Enter"||e.key===" ")){e.preventDefault();select(U,b,L,more1(e))}}}
-// Selects one thing, or adds it to the selection or takes it out. Selecting the same thing again clears it.
-function select(U,b,L,add){
-  const was=Object.fromEntries([...document.querySelectorAll(".row[id]")].map(r=>[r.id,r.getBoundingClientRect().top])),old=U.hi||[],S=L.filter(s=>holds(s,b));
-  // Taking one step out of a selected branch or loop leaves its other steps selected.
-  const inside=add&&b.startsWith("step:")&&!old.includes(b)?old.filter(k=>holds(S[0],k)):[];
-  U.hi=inside.length?[...new Set([...old.filter(k=>!inside.includes(k)),...L.filter(s=>s!==S[0]&&hit(s,inside)).map(s=>"step:"+s.id)])]:add?old.includes(b)?old.filter(k=>k!==b):[...old.filter(k=>!(k.startsWith("step:")&&S.some(s=>holds(s,k)))),b]:old.length===1&&old[0]===b?[]:[b];
-  // A step selected on its own opens, and so do the steps that need the person. They close again with the selection.
-  U.shown?.forEach(k=>open.delete(k));const [k]=U.hi;U.shown=U.hi.length===1&&/^(you|step):/.test(k)?L.filter(s=>holds(s,k)&&!open.has(s.key)).map(s=>s.key):[];U.shown.forEach(k=>open.add(k));
-  if(!U.hi.length)U.hi=null;if(!add||!U.hi)U.only=false;draw();
-  if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;
-  for(const r of document.querySelectorAll(".row[id]")){const d=was[r.id]-r.getBoundingClientRect().top;if(d)r.animate([{transform:`translateY(${d}px)`},{transform:"none"}],{duration:320,easing:"cubic-bezier(.2,.8,.2,1)"})}}
-const clear=U=>{U.shown?.forEach(k=>open.delete(k));U.shown=U.hi=null;U.only=false;draw()};
-const ro=new ResizeObserver(es=>es.forEach(e=>e.target.fit?e.target.fit():e.target.G&&rail(e.target,e.target.G)));
-// In the list a row opens to show its details. Below a chart the details always show, and the row selects its step.
-function row(s,box,L,U,full){
-  const b=el("button","row "+s.status);b.id="s-"+s.key;b.style.setProperty("--c",s.b?L.color(s.b):"var(--ink)");if(you(s))b.classList.add("you");b.type="button";if(!full)b.setAttribute("aria-expanded",open.has(s.key));
-  b.onclick=e=>{if(full)return select(U,"step:"+s.id,L,more1(e));if(more1(e)&&L.length>1)select(U,"step:"+s.id,L,true);else if(hit(s,U.hi)){open.has(s.key)?open.delete(s.key):open.add(s.key);draw()}else{clear(U);open.add(s.key);draw()}const x=$("s-"+s.key);x?.focus();x?.scrollIntoView({block:"nearest"})};
-  b.append(el("span","name",s.name));const mid=el("span","mid");
-  if(s.question&&s.status!=="done")mid.append(el("span","ok warn","Input needed"));
-  if(s.status==="stuck"&&!s.question)mid.append(el("span","ok warn","Stuck"));
-  else if(s.status==="running"){if(s.question)mid.replaceChildren();const t=el("span","bar"),i=el("i",s.counted?"":"guess");t.style.display="block";i.style.width=100*s.f+"%";t.append(i);mid.append(t);
-    if(s.repeat)mid.append(el("span","cnt",(s.progress?s.progress+" · ":"")+"↻ "+turns(s)));else if(s.progress||s.late)mid.append(el("span","cnt",s.progress||`Expected ${span(s.low,s.high)}`));if(!s.agreed)mid.append(el("span","ok warn"," Approval needed"))}
-  else if(s.status!=="done"&&!s.question){
-    const other=waits(s,L).filter(p=>p.b&&s.b&&p.b!==s.b&&L.some(x=>x.b===p.b&&L.indexOf(x)>L.indexOf(p))),only=s.maybe&&s.needs.some(i=>L.by[i].options);
-    if(s.repeat&&s.agreed)mid.append(el("span","ok","↻ "+turns(s)));else mid.append(!s.agreed?el("span","ok warn","Approval needed"):el("span","ok",s.options?s.options.join(" or ")+"?":only?"Only if we choose "+s.if:other.length?"Waits for "+names(other):"✓ Approved"))}
-  else if(s.options&&s.chosen)mid.append(el("span","ok",`Chose ${s.chosen}, not ${s.options.filter(o=>o!==s.chosen).join(" or ")}`));
-  b.append(mid,el("span","time",left(s)));box.append(b);
-  if(full||open.has(s.key))box.append(more(s,L,U))}
-const left=s=>s.status==="done"?"Done":s.options?"Decision":s.late?plain(s.over)+" over":s.status==="running"?span(s.a,s.b1)+" left":span(s.a,s.b1);
-const plain=x=>x<1?Math.max(5,Math.round(x*12)*5)+" min":(n=>n+(n===1?" hour":" hours"))(Math.round(x));
-function more(s,L,U){
-  const d=el("div","more"),w=waits(s,L);if(s.question&&s.status!=="done")d.append(el("p","",s.question));paras(s.details).forEach(x=>d.append(el("p","",x)));
-  if(!s.agreed&&s.status==="planned")d.append(el("p","","We won’t start this step until you approve it. You can answer in the chat, or comment here if you’d change something."));
-  if(w.length)d.append(el("p","",`Waits for ${names(w)}.`));
-  if(s.repeat)d.append(el("p","",`↻ ${loop(s)}.${s.repeat.round&&s.status!=="done"?` This is ${round(s.repeat)}.`:""}`));
-  if(s.status!=="done"&&s.high&&!s.options)d.append(el("p","",s.late?`We expected this step to take ${span(s.low,s.high)}, and it has taken ${plain(s.high+s.over)} so far.`:`This step should take ${span(s.low,s.high)} in total.`));
-  if(s.b&&!on(U,s.b)){const p=el("p"),b=el("button","link",s.b);b.type="button";b.onclick=()=>select(U,s.b,L);p.append("Part of ",b);d.append(p)}
-  return d}
-// Views: the list of steps, a timeline and a map.
-function steps(sec,L,U,key){
-  const list=(S,cls)=>{const M=Object.assign([...S],{names:L.names.filter(b=>S.some(s=>s.b===b)),color:L.color,by:L.by}),G=lanes(M),box=el("div","steps "+cls);if(U.only&&U.hi.length===1&&!isSet(U.hi[0])){for(const a of Object.values(G.at))a.l=0;G.n=1}
-    Object.assign(G,{L:M,u:U,key:key+cls,w:innerWidth<600?Math.min(18,96/G.n):20});box.G=G;G.loops=nest(M.filter(s=>s.repeat&&s.repeat.from!==s.id&&G.at[s.repeat.from]),i=>G.at[i.id||i].r);G.deep=11*Math.max(0,...G.loops.map(x=>x[1]));box.style.paddingLeft=(G.n+(G.loops.length?1:0))*G.w+G.deep+6+"px";box.append(document.createElementNS(NS,"svg"));const told=new Set();S.forEach(s=>{const ks=(U.hi||[]).filter(k=>!told.has(k)&&holds(s,k));ks.forEach(k=>told.add(k));box.append(about(U,ks));row(s,box,L,U);if(!hit(s,U.hi))box.lastChild.classList.add("off")});sec.append(box);rail(box,G);ro.observe(box)};
-  if(!U.hi||U.only)return list(L.filter(s=>hit(s,U.hi)),"");
-  // Selected branches, lines and loops move up together, below the steps their lines come from. Steps selected one by one stay where they are.
-  const up=new Set(),{drawn}=drawnIn(L),lift=s=>{if(!up.has(s)){s.needs.map(i=>L.by[i]).filter(p=>drawn(p,s)).forEach(lift);up.add(s)}};L.filter(s=>hit(s,U.hi.filter(k=>!k.startsWith("step:")))).forEach(lift);L.forEach(s=>up.add(s));list([...up],"")}
-function legend(sec,L){if(L.some(you)){const k=el("p","key");k.append(el("b","","?"),"Input or approval needed");sec.append(k)}}
-// Pointing at a step shows its state, and its question or the first sentence of its details. Selecting it shows all of them.
-const first=x=>(paras(x)[0]||"").split(/(?<=[.!?])\s/)[0],brief=s=>s.status!=="done"&&s.question||first(s.details);
-// Below a chart: the selected steps, each with its question or first sentence. Selecting a row opens the rest.
-// What a selected branch or loop is for, when the plan says.
-function about(U,ks,named){
-  const T=ks.map(k=>[k,U.info(k)]).filter(x=>x[1]);if(!T.length)return"";const d=el("div","about");
-  for(const[k,x]of T)paras(x).forEach((y,i)=>{const p=el("p");if(!i&&(named||U.hi.length>1))p.append(el("b","",title(U.L,k)+": "));p.append(y);d.append(p)});return d}
-function below(sec,L,U){const box=el("div","below");box.append(about(U,U.hi));for(const s of L.filter(s=>hit(s,U.hi)))row(s,box,L,U,true);sec.append(box)}
-function peek(sec,n,s,U){
-  const off=()=>{clearTimeout(n.wait);sec.querySelector(".peek")?.remove()};n.addEventListener("pointerleave",off);n.addEventListener("pointerdown",off);
-  n.addEventListener("pointerenter",e=>{if(e.pointerType==="touch"||U.view==="map"&&sec.noted&&hit(s,U.hi))return;n.wait=setTimeout(()=>{if(!n.isConnected)return;sec.querySelector(".peek")?.remove();
-    const c=el("div","card peek"),say=brief(s),w=waits(sec.L.by[s.id],sec.L);
-    c.append(el("b","",s.name),el("p",you(s)?"warn":"",[you(s)&&need(s)[0].toUpperCase()+need(s).slice(1),left(s),s.status==="running"&&s.total&&s.progress].filter(Boolean).join(" · ")));if(say)c.append(el("p","",say));if(w.length)c.append(el("p","",`Waits for ${names(w)}.`));sec.append(c);
-    const a=n.getBoundingClientRect(),q=sec.getBoundingClientRect(),W=c.offsetWidth;c.style.left=Math.max(12,Math.min(document.documentElement.clientWidth-W-12,a.left+a.width/2-W/2))-q.left+"px";
-    c.style.top=(a.bottom+8+c.offsetHeight>innerHeight&&a.top>c.offsetHeight+8?a.top-c.offsetHeight-8:a.bottom+8)-q.top+"px"},120)})}
-// Without named branches, the timeline and the map use the lanes of the list.
-const rowsOf=L=>{if(L.names.length)return{of:s=>s.b,rows:[...(L.some(s=>!s.b)?[""]:[]),...L.names]};const G=lanes(L);return{of:s=>G.at[s.id].l,rows:[...Array(G.n).keys()]}};
-function timeline(sec,L,U,key,now){
-  const t0=Math.min(...L.map(s=>s.at||now)),t1=Math.max(now+1,...L.map(s=>s.end)),past0=t0<now?Math.max(.15,Math.min(.7,(now-t0)/(t1-t0))):.02,X=t=>t<=now?Math.max(0,(t-t0)/(now-t0||1))*past0:past0+(t-now)/(t1-now)*(1-past0),g=el("div","gantt"),plain1=!L.names.length,R=plain1?{of:s=>s,rows:[...L]}:rowsOf(L);
-  const has=b=>L.some(s=>R.of(s)===b&&hit(s,U.hi)),rows=R.rows.filter(b=>!U.only||has(b));
-  // A loop's row shows the rounds so far, this round, and the rounds that might still come.
-  const loops=L.filter(s=>s.repeat).sort((a,b)=>b.body.length-a.body.length),loopRow=s=>{
-    const id="loop:"+s.id,all=s.body.every(x=>hit(x,U.hi));if(U.only&&!all)return;
-    const p=s.repeat,f=L.by[p.from]||s,off=all?"":" off",can=s.sets.includes(id),n=p.round||1,past=loops.some(x=>(L.by[x.repeat.from]||x)===f&&x.repeat.round>1),fin=s.status==="done";
-    const l=el(can?"button":"div","lb solo lpl"+off,"↻ "+(fin?"Repeated":round(p)?round(p)[0].toUpperCase()+round(p).slice(1):"Repeats")),r=el("div","gt lpr"+off),x0=X(past?Math.max(t0,...f.needs.map(i=>L.by[i].end)):f.at),x1=n>1?X(f.at):x0,x2=X(fin||!s.more?s.end:s.own),x3=X(s.end);
-    const seg=(a,z,c,t,tip)=>{if(z-a<.004)return;const e=el(can?"button":"div","gb ghost "+c);e.names=[t];e.dataset.tip=tip;if(can){e.type="button";e.id=`t-${key}-${c.slice(0,2)}-${s.i}`;e.setAttribute("aria-label",tip);e.setAttribute("aria-pressed",on(U,id));e.onclick=e=>select(U,id,L,more1(e))}e.style.cssText=`left:${100*a}%;top:7px;width:calc(${100*(z-a)}% - 3px)`;e.style.setProperty("--c",L.color(s.b));r.append(e)};
-    if(can){l.type="button";l.id=`l-${key}-loop-${s.i}`;l.onclick=e=>select(U,id,L,more1(e))}
-    const until=p.until?` until ${p.until}`:"",cur=p.round?`Round ${n}`:"This round";
-    if(fin)seg(x0,x2,"done",n===1?"1 round":`${n} rounds`,`Done after ${n===1?"1 round":n+" rounds"}`);else{
-      if(n>1)seg(x0,x1,"done",n===2?"Round 1":`Rounds 1–${n-1}`,n===2?"Round 1: done":`Rounds 1–${n-1}: done`);
-      seg(x1,x2,"running",cur,s.body.some(x=>x.status==="running")?`${cur}: running now`:`${cur}: not started yet`);
-      if(s.more)seg(x2,x3,"again",p.max?`up to ${s.more} more`:"maybe more",(p.max?`Up to ${s.more} more round${s.more===1?"":"s"}`:"Maybe more rounds")+","+(until||" if needed"))}
-    r.style.minHeight="38px";const now1=el("i","nowl");now1.style.left=100*past0+"%";r.append(now1);g.append(l,r)};
-  for(const b of rows){if(plain1)for(const s of loops)if((L.by[s.repeat.from]||s)===b)loopRow(s);const named=typeof b==="string",off=U.hi&&!has(b)?" off":"",l=el(named||L.length>1?"button":"div","lb"+off),r=el("div","gt"+off),ends=[];
-    if(named&&L.names.length){const c=el("span","sw");c.style.setProperty("--c",L.color(b));l.append(c,b||"Shared steps");l.type="button";l.id=`l-${key}-${L.names.indexOf(b)}`;l.onclick=e=>select(U,b||"shared:",L,more1(e))}
-    if(plain1){l.append(b.name);l.classList.add("solo");const deep=loops.filter(s=>s.body.length>1&&s.body.includes(b)).length;if(deep)l.style.paddingLeft=14*deep+"px";l.type="button";l.id="l-"+b.key;l.onclick=e=>select(U,"step:"+b.id,L,more1(e))}
-    for(const s of L.filter(s=>R.of(s)===b&&(!U.only||hit(s,U.hi)))){const dim=!off&&!hit(s,U.hi)?" off":"",a=Math.min(.985,X(s.at)),z=s.options?a+.03:Math.max(a+.012,X(s.more?s.own:s.end)),from=s.options?a-.03:a;let k=ends.findIndex(e=>e<=from+.002);if(k<0)k=ends.length;ends[k]=z;const h=s.status!=="done"&&(you(s)||s.status==="stuck"),x=el("button",`gb ${s.status}${h?" hot":""}${s.maybe?" maybe":""}${s.options?" dec":""}${on(U,"step:"+s.id)?" sel":""}${dim}`,"");
-      x.type="button";x.id="t-"+s.key;peek(sec,x,s,U);x.names=plain1?(you(s)?[need(s)]:s.status==="done"?[]:pct(s)?[pct(s)+left(s),pct(s).slice(0,-3)]:[left(s)]):you(s)?[s.name+": "+need(s),s.name]:pct(s)?[pct(s)+s.name,s.name,pct(s).slice(0,-3)]:[s.name];x.setAttribute("aria-label",`${s.name}, ${left(s)}${you(s)?", needs you":""}`);x.style.cssText=`left:${100*a}%;top:${7+k*38}px;`+(s.options?"":`width:calc(${100*(z-a)}% - 3px)`);x.style.setProperty("--c",L.color(s.b));x.onclick=e=>select(U,"step:"+s.id,L,more1(e));
-      if(s.status==="running"&&!h){const w=z-a||1,q=t=>Math.max(0,Math.min(100,100*(X(t)-a)/w)),e=s.at+s.high*H;x.style.backgroundImage=(s.late?`repeating-linear-gradient(115deg,transparent 0 4px,color-mix(in srgb,var(--c) 70%,var(--bg)) 4px 7px)`:"none")+`,linear-gradient(color-mix(in srgb,var(--c) 32%,var(--bg)) 0 0)`;x.style.backgroundRepeat="no-repeat";x.style.backgroundSize=s.late?`${100-q(e)}% 100%,100% 100%`:`0 0,${q(now)}% 100%`;x.style.backgroundPosition="100% 0,0 0"}r.append(x)}
-    r.style.minHeight=ends.length*38+8+"px";const n=el("i","nowl");n.style.left=100*past0+"%";r.append(n);g.append(l,r);if(!plain1)for(const s of loops)if(R.of(s)===b)loopRow(s)}
-  const ax=el("div","ax"),mk=(t,p,c)=>{const e=el("span",c,t);e.style.left=100*p+"%";ax.append(e)};mk("Now",past0,"nw");let lastx=past0;
-  for(let d=new Date(now),i=0;i<60;i++){d.setDate(d.getDate()+1);d.setHours(0,0,0,0);const x=X(+d);if(+d>=t1||x>.96)break;if(x-lastx>.12){mk(d.toLocaleDateString(undefined,t1-now<6048e5?{weekday:"short"}:{month:"short",day:"numeric"}),x);lastx=x}}
-  g.append(el("div"),ax);sec.append(g);g.onpointerleave=()=>g.querySelector(".tip")?.remove();g.onpointermove=e=>{g.querySelector(".tip")?.remove();const t=e.target.closest(".gb")?.dataset.tip;if(!t||e.pointerType==="touch")return;const q=g.getBoundingClientRect(),d=el("div","tip",t);g.append(d);d.style.left=Math.max(0,Math.min(q.width-d.offsetWidth-14,e.clientX-q.left))+"px";d.style.top=e.clientY-q.top-26+"px"};legend(sec,L);fit(g);g.fit=()=>fit(g);ro.observe(g)}
-// A bar's title goes inside it if the whole title fits, otherwise beside it if there's room, otherwise it only shows on hover.
-// Titles are never cut off, and never cover a bar, another title or the Now line. Done steps and rounds only get a title inside.
-function fit(g){
-  g.querySelectorAll(".gx").forEach(x=>x.remove());
-  for(const r of g.querySelectorAll(".gt")){
-    const W=r.clientWidth,now=r.querySelector(".nowl").offsetLeft,rank=b=>b.matches(".hot")?0:b.matches(".running")?1:2,B=[...r.querySelectorAll(".gb")].sort((a,b)=>rank(a)-rank(b)),used=B.map(b=>[b.offsetLeft,b.offsetLeft+b.offsetWidth,b.offsetTop,b]);
-    for(const b of B){
-      const hot=b.matches(".hot"),dec=b.matches(".dec"),x=el("span","gx"+(hot?" hot":"")+(b.matches(".off")?" off":"")),L=b.offsetLeft,w=b.offsetWidth,y=b.offsetTop;r.append(x);b.textContent="";b.classList.add("tiny");
-      const wide=(t,bold)=>{x.textContent=t;x.style.fontWeight=bold?600:"";x.style.fontSize=b.matches(".ghost")?"13px":"";return x.offsetWidth};
-      const free=(a,z)=>a>=0&&z<=W&&!(a<now+3&&z>now-3)&&!used.some(u=>u[3]!==b&&Math.abs(u[2]-y)<30&&u[0]<z+3&&u[1]>a-3);
-      const put=t=>{
-        const n=wide(t,hot||b.matches(".running"))+18;
-        if(!dec&&n<=w){b.textContent=t;b.classList.remove("tiny");return x.remove(),true}
-        if(b.matches(".done,.ghost"))return false;
-        const m=wide(t,hot),a=[L+w+5,L-m-(dec?14:5)].find(a=>free(a,a+m));if(a==null)return false;
-        x.style.left=a+"px";x.style.top=(dec?y-6:y)+"px";x.dataset.bar=b.id;used.push([a,a+m,y]);return true};
-      if(!b.names.some(put))x.remove()}}}
-function map(sec,L,U,key){
-  const all=L,box=el("div","map"),depth={};for(const s of L)depth[s.id]=1+Math.max(-1,...s.needs.map(i=>depth[i]));
-  if(U.only){const S=L.filter(s=>hit(s,U.hi)),ids=new Set(S.map(s=>s.id)),cols=[...new Set(S.map(s=>depth[s.id]))].sort((a,b)=>a-b);S.forEach(s=>depth[s.id]=cols.indexOf(depth[s.id]));
-    const M=S.map(s=>({...s,needs:s.needs.filter(i=>ids.has(i))}));L=Object.assign(M,{names:L.names.filter(b=>S.some(s=>s.b===b)),color:L.color,by:Object.fromEntries(M.map(s=>[s.id,s]))})}
-  const R=rowsOf(L);
-  // A branch that starts from another one sits next to it, and shared steps run through the middle.
-  let rows=R.rows;if(L.names.length){rows=[];for(const b of L.names){const p=L.find(s=>s.b===b).needs.map(i=>L.by[i].b).find(x=>x&&rows.includes(x));rows.splice(p?rows.indexOf(p)+1:rows.length,0,b)}if(L.some(s=>!s.b))rows.splice(Math.floor(rows.length/2),0,"")}
-  const slot={},n=Math.max(...L.map(s=>depth[s.id])),H0=[];for(const s of L){const k=R.of(s)+"|"+depth[s.id];s.sub=slot[k]=(slot[k]??-1)+1}
-  // Unnamed lines that run side by side each keep one level.
-  if(L.names.length){const put=[];for(const l of new Set(L.map(s=>s.line).filter(Boolean))){const S=L.filter(s=>s.line===l),d=S.map(s=>depth[s.id]),a=Math.min(...d),z=Math.max(...d);let n=0;while(put.some(u=>u[0]===n&&u[1]<=z&&u[2]>=a))n++;put.push([n,a,z]);S.forEach(s=>s.sub=n)}}
-  let y0=26;const loops=L.filter(s=>s.repeat&&L.by[s.repeat.from]&&s.repeat.from!==s.id),lv=new Map(nest(loops,s=>depth[s.id||s]));for(const b of rows){const up=L.filter(s=>s.repeat&&R.of(s)===b).map(s=>46+46*(lv.get(s)||0));y0+=Math.max(0,...up);H0.push(y0);y0+=80*(1+Math.max(0,...L.filter(s=>R.of(s)===b).map(s=>s.sub)))}
-  const out=document.createElementNS(NS,"svg");out.setAttribute("width","100%");out.setAttribute("height",y0);box.append(out);const port=sv(out,"svg",{width:"100%",height:y0}),svg=sv(port,"g",{});sec.append(box);
-  // Notes sit side by side below the visible part of the chart, each as close to its step as it fits, and stay in view when the chart moves. With too many to fit, draw() lists the steps instead.
-  const picked=U.hi?L.filter(s=>hit(s,U.hi)):[],gap=18,noted=sec.noted=picked.length>0&&picked.length*(200+gap)<=box.clientWidth+gap,ends={};
-  const notes=(svg,X,Y,cw,W)=>{
-    box.querySelectorAll(".note,.stem").forEach(n=>n.remove());if(!noted)return;const lo=0,hi=box.clientWidth;
-    const S=[...picked].sort((a,b)=>X(a)-X(b)||Y(a)-Y(b)),n=S.length,w=Math.min(n>1?250:340,(box.clientWidth+gap)/n-gap),at=[];
-    S.forEach((s,i)=>at[i]=Math.max(X(s)*V.k+V.x-w/2,i?at[i-1]+w+gap:lo));for(let i=n-1;i>=0;i--)at[i]=Math.max(lo+i*(w+gap),Math.min(at[i],i<n-1?at[i+1]-w-gap:hi-w));
-    const top=y0+34;let h=0;out.setAttribute("height",top);
-    S.forEach((s,i)=>{
-      const x=X(s)*V.k+V.x,y=ends[s.key]*V.k+V.y,c=s.b?L.color(s.b):"var(--dim)",under=L.some(o=>o!==s&&X(o)===X(s)&&Y(o)>Y(s)),v=under?x+cw/2*V.k:x,z=at[i]+w/2,k=top-30;
-      if(x>=0&&x<=hi&&y>=0&&y<=k-18)sv(out,"path",{class:"stem",d:`M${x} ${y}`+(under?`C${x} ${y+16} ${v} ${y} ${v} ${y+18}`:"")+`V${k}C${v} ${k+18} ${z} ${k+10} ${z} ${top}`,style:`stroke:${c}`});
-      const d=el("div","note");d.style.cssText=`left:${at[i]}px;top:${top}px;width:${w}px`;d.style.setProperty("--c",c);
-      d.append(el("b","",s.name),el("p",you(s)?"warn":"",[you(s)&&need(s)[0].toUpperCase()+need(s).slice(1),left(s),s.status==="running"&&s.total&&s.progress].filter(Boolean).join(" · ")),more(all.by[s.id],all,U));box.append(d);h=Math.max(h,d.offsetHeight)});
-    out.style.marginBottom=h+"px"};
-  let lay,size,base,wait;const paint=()=>{sec.querySelector(".peek")?.remove();const cw=Math.max(108,(box.clientWidth-116)/Math.max(1,n)),W=n*cw+116,X=s=>58+depth[s.id]*cw,Y=s=>H0[rows.indexOf(R.of(s))]+80*s.sub,by={};svg.replaceChildren();size=W;base=cw;
-    const G={key:key+"m",L,u:U},far=s=>!hit(s,U.hi),near=U.hi?.filter(k=>!/^(loop|line|you):/.test(k))||[],grp=b=>by[b]??=branchGroup(svg,b,G),first={},end={};for(const s of L){first[s.b]??=s;end[s.b]=s}
-    for(const s of L)for(const i of s.needs){const p=L.by[i],a=X(p),b=Y(p),c=X(s),d=Y(s),k=Math.min(cw*.55,(c-a)/2),cross=p.b&&s.b&&p.b!==s.b&&first[s.b]!==s&&end[p.b]!==p,w=first[s.b]===s&&s.b?s.b:p.b||s.b;
-      const D=b===d?`M${a} ${b}H${c}`:first[s.b]===s||!p.b?`M${a} ${b}C${a+k} ${b} ${a+cw-k} ${d} ${a+cw} ${d}H${c}`:`M${a} ${b}H${c-cw}C${c-cw+k} ${b} ${c-k} ${d} ${c} ${d}`;
-      if(cross)sv(svg,"path",{d:D,fill:"none","stroke-width":1.5,"stroke-dasharray":"4 4",class:!(hit(p,U.hi)&&hit(s,U.hi))&&!hit(p,near)&&!hit(s,near)?"off":"",style:"stroke:var(--dim)"});else{const g=grp(w||edge(p,s)||"");line(g,D,w,s.maybe&&w===s.b||p.maybe&&w===p.b,20,L);if(U.hi&&!on(U,g.dataset.b)&&!(hit(p,U.hi)&&hit(s,U.hi)))fade(g)}}
-    for(const s of L.filter(s=>s.repeat&&!loops.includes(s))){const a=X(s),y=Y(s),k=arrow(svg,`M${a+8} ${y-12}C${a+34} ${y-52} ${a-34} ${y-52} ${a-9} ${y-19}`,a-7,y-12,-20,s,G);sv(k,"text",{x:a,y:y-49}).textContent="↻ "+(round(s.repeat)||"repeats")}
-    for(const s of loops){const p=L.by[s.repeat.from],a=X(s),n=lv.get(s),up=26+46*n,b=Y(s),c=X(p)-n*9,d=Y(p),top=Math.min(b,d)-up,k=arrow(svg,n?`M${a} ${b-13}V${top+12}Q${a} ${top} ${a-12} ${top}H${c+12}Q${c} ${top} ${c} ${top+12}V${d-20}`:`M${a} ${b-13}C${a} ${b-52} ${c} ${d-52} ${c} ${d-20}`,c,d-12,0,s,G);sv(k,"text",{x:(a+c)/2,y:Math.min(b,d)-(n?up+7:49)}).textContent="↻ "+(round(s.repeat)||"repeats")}
-    for(const s of L){const g=sv(svg,"g",{class:"st"+(far(s)?" off":""),id:"m-"+s.key,tabindex:0,role:"button","aria-label":`${s.name}, ${left(s)}${you(s)?", needs you":""}`});dot(g,X(s),Y(s),{...s,b:s.b},L);
-      if(on(U,"step:"+s.id))sv(g,"circle",{cx:X(s),cy:Y(s),r:15,fill:"none","stroke-width":2,style:"stroke:var(--ink)"});
-      const ls=[""];for(const x of s.name.split(" "))(ls.at(-1)+" "+x).length>Math.min(cw,112)/7.4&&ls.at(-1)?ls.push(x):ls[ls.length-1]=(ls.at(-1)+" "+x).trim();
-      ls.splice(3);if(you(s))ls.push(need(s));ends[s.key]=Y(s)+20+ls.length*15;sv(g,"rect",{x:X(s)-42,y:Y(s)+12,width:84,height:6+ls.length*15,fill:"transparent"});ls.forEach((x,i)=>{sv(g,"text",{x:X(s),y:Y(s)+27+i*15,class:s.status+(you(s)?" you":"")}).textContent=x});
-      g.querySelectorAll("[data-s]").forEach(e=>{delete e.dataset.b;delete e.dataset.s});peek(sec,g,s,U);const id="step:"+s.id,tap=e=>select(U,id,all,more1(e));g.onclick=tap;g.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();tap(e)}}}
-    lay=()=>notes(svg,X,Y,cw,W);
-    touch(box,svg,U,L)};
-  // The view, kept across redraws: how far the chart is moved, and its zoom. Hiding the others has a view of its own.
-  const views=U.at??={},vk=U.only?String(U.hi):"",fresh=!views[vk],V=views[vk]??={x:0,y:0,k:1},fit=()=>Math.min(1,box.clientWidth/size);
-  const place=()=>{
-    const w=box.clientWidth,keep=(v,a,b)=>Math.max(Math.min(0,a-b)-60,Math.min(Math.max(0,a-b)+60,v));V.x=keep(V.x,w,size*V.k);V.y=keep(V.y,y0,y0*V.k);
-    svg.setAttribute("transform",`translate(${V.x} ${V.y}) scale(${V.k})`);box.classList.toggle("free",V.k>1.01);sec.querySelector(".peek")?.remove();lay()};
-  const soon=()=>{cancelAnimationFrame(wait);wait=requestAnimationFrame(place)};
-  const zoom=(f,x=box.clientWidth/2,y=y0/2)=>{const k=Math.max(Math.min(.5,fit()),Math.min(2.5,V.k*f)),q=k/V.k;V.x=x-(x-V.x)*q;V.y=y-(y-V.y)*q;V.k=k;soon()};
-  const whole=()=>{V.k=fit();V.x=(box.clientWidth-size*V.k)/2;V.y=(y0-y0*V.k)/2;soon()};
-  // Moves the chart just enough to show these steps, and zooms out a little if that makes them fit.
-  const reveal=S=>{
-    const xs=S.map(s=>58+depth[s.id]*base),ys=S.map(s=>H0[rows.indexOf(R.of(s))]+80*s.sub),a=Math.min(...xs)-56,z=Math.max(...xs)+56,c=Math.min(...ys)-24,d=Math.max(...ys)+66,w=box.clientWidth;
-    if((z-a)*V.k>w)V.k=Math.min(V.k,Math.max(.75,w/(z-a)));const go=(v,lo,hi,n)=>lo*V.k+v<0||(hi-lo)*V.k>n?-lo*V.k:hi*V.k+v>n?n-hi*V.k:v;V.x=go(V.x,a,z,w);V.y=go(V.y,c,d,y0)};
-  paint();
-  if(fresh){if(fit()>=.85)V.k=fit();const s=L.find(s=>s.status!=="done");if(s)V.x=Math.min(0,90-(58+depth[s.id]*base)*V.k);V.x=Math.max(V.x,Math.min(0,box.clientWidth-size*V.k));V.y=(y0-y0*V.k)/2}
-  if(U.hi&&U.seen!==U.hi+!!U.only)reveal(L.filter(s=>hit(s,U.hi)));U.seen=U.hi&&U.hi+!!U.only;
-  place();legend(sec,L);
-  Object.assign(box,{zoom,whole,fit(){paint();place()}});ro.observe(box);
-  svg.addEventListener("focusin",e=>{const s=L.find(s=>"m-"+s.key===e.target.id);if(s&&e.target.matches(":focus-visible")){reveal([s]);soon()}});
-  // Drag with the mouse, or with one finger sideways; two fingers move and zoom. Scrolling up or down still scrolls the page.
-  const down=new Map(),mid=()=>{const P=[...down.values()],r=box.getBoundingClientRect(),[p,q=p]=P;return{x:(p.x+q.x)/2-r.left,y:(p.y+q.y)/2-r.top,d:Math.hypot(p.x-q.x,p.y-q.y)}};let from,moved;
-  box.onpointerdown=e=>{if(e.button||e.target.closest(".note"))return;if(!down.size)moved=false;down.set(e.pointerId,{x:e.clientX,y:e.clientY});from=mid()};
-  box.onpointermove=e=>{
-    if(!down.has(e.pointerId))return;const old=down.get(e.pointerId);down.set(e.pointerId,{x:e.clientX,y:e.clientY});const m=mid();
-    if(!moved){if(down.size<2&&Math.hypot(m.x-from.x,m.y-from.y)<5)return;moved=true;box.classList.add("drag");for(const id of down.keys())box.setPointerCapture(id)}
-    V.x+=m.x-from.x;V.y+=m.y-from.y;if(from.d&&m.d)zoom(m.d/from.d,m.x,m.y);from=m;soon()};
-  box.onpointerup=box.onpointercancel=e=>{
-    if(!down.delete(e.pointerId))return;if(down.size){from=mid();return}box.classList.remove("drag");
-    if(moved){const stop=e=>e.stopPropagation();addEventListener("click",stop,{capture:true,once:true});setTimeout(()=>removeEventListener("click",stop,true))}};
-  box.onlostpointercapture=e=>{if(e.target===box&&down.has(e.pointerId))box.onpointercancel(e)};
-  box.addEventListener("wheel",e=>{
-    const r=box.getBoundingClientRect(),dx=e.deltaX||(e.shiftKey?e.deltaY:0);
-    if(e.ctrlKey||e.metaKey){e.preventDefault();zoom(Math.exp(-Math.max(-40,Math.min(40,e.deltaY))/100),e.clientX-r.left,e.clientY-r.top)}
-    else if(Math.abs(dx)>Math.abs(e.shiftKey?0:e.deltaY)){e.preventDefault();V.x-=dx;soon()}},{passive:false});
-  // Safari reports a trackpad pinch this way.
-  let was=1;box.addEventListener("gesturestart",e=>{e.preventDefault();was=1});box.addEventListener("gesturechange",e=>{e.preventDefault();if(!down.size){const r=box.getBoundingClientRect();zoom(e.scale/was,e.clientX-r.left,e.clientY-r.top)}was=e.scale})}
-function draw(){
-  if(!plans)return;const now=Date.now(),main=$("main"),keep=document.activeElement?.id;main.replaceChildren();ro.disconnect();
-  if(!plans.length)main.append(el("p","big","Nothing planned"));
-  const all=plans.map(p=>[p,derive(p,now)]).filter(x=>x[1].length),fin=L=>L.every(s=>s.status==="done");
-  for(const[p,L]of all.sort((a,b)=>fin(a[1])-fin(b[1])||String(a[0].title).localeCompare(b[0].title))){
-    L.forEach(s=>s.key=p.id+"-"+s.i);const U=ui[p.id]??={view:"steps"};U.hi=U.hi?.filter(k=>L.some(s=>holds(s,k)))||null;if(!U.hi?.length){U.hi=null;U.only=false}
-    if(fin(L)&&!open.has(p.id)){const b=el("button","row done"),x=el("section");b.type="button";b.id="s-"+p.id;b.append(el("span","name",p.title),el("span"),el("span","time","Done"));b.onclick=()=>{open.add(p.id);draw()};x.append(b);main.append(x);continue}
-    const sec=el("section"),n=k=>L.filter(s=>s.status===k).length,sum=el("p","sum"),no=L.filter(s=>!s.agreed&&s.status!=="done").length;
-    sec.append(el("h1","",p.title));const why=p.id+"?why";
-    if(p.goal||p.details){const g=el("p","goal",p.goal);if(p.details){const m=el("button","link",open.has(why)?"Less":"More");m.id="b-"+why;m.type="button";m.setAttribute("aria-expanded",open.has(why));m.onclick=()=>{open.has(why)?open.delete(why):open.add(why);draw()};g.append(p.goal?" ":"",m)}sec.append(g);
-      if(p.details&&open.has(why))paras(p.details).forEach(x=>sec.append(el("p","goal",x)))}
-    const big=el("p","big",headline(L,p,now)),time=el("p","sum"),st=Math.min(...L.filter(s=>s.started).map(s=>ms(s.started))),ph=[].concat(p.hours||[]).map(num);
-    if(!fin(L)){const t=[];if(st<now)t.push(now-st<36e5?"started less than an hour ago":(x=>x+(x===1?" hour":" hours")+" so far")(Math.round((now-st)/H)));if(ph.length)t.push("first estimate "+span(ph[0],Math.max(ph[0],ph[1]||0)));if(t.length)time.append(el("b","","Time: "),t.join(", "))}
-    sec.append(big);
-    sum.append([[n("running"),"running"],[n("done"),"done"],[n("planned"),"to go"]].filter(x=>x[0]).map(x=>x.join(" ")).join(", "));sum.classList.add("last");sum.prepend(el("b","","Steps: "));
-    const stuck=L.filter(s=>s.status==="stuck"&&!s.question).length,asks=L.filter(s=>s.question&&s.status!=="done");const go=(k,t)=>{if(L.length<2)return el("span","warn",t);const b=el("button","link warn",t);b.type="button";b.id="b-"+p.id+k;b.setAttribute("aria-pressed",on(U,k));b.onclick=e=>select(U,k,L,more1(e));return b};const held=L.filter(s=>s.question&&s.status!=="done").length;if(held)sum.append(", ",go("you:input",held+(held===1?" input needed":" inputs needed")));if(stuck)sum.append(", ",el("span","warn",stuck+" stuck"));if(no)sum.append(", ",go("you:approval",no+(no===1?" approval needed":" approvals needed")));
-if(time.childNodes.length)sec.append(time);sec.append(sum);if(asks.length){const a=el("div","ask");a.append(el("b","","Input needed"));asks.forEach(s=>{const d=el("div","",s.name+": "+s.question);a.append(d)});sec.append(a)}main.append(sec);
-    const tools=el("div","tools"),btn=(t,f,c="link")=>{const b=el("button",c,t);b.type="button";b.id="b-"+p.id+t;b.onclick=f;return b};
-    const full=L.length>1;if(!full)U.view="steps";
-    if(full){const v=el("div","views");for(const[k,t]of[["steps","Steps"],["timeline","Timeline"],["map","Flow"]]){const b=btn(t,()=>{U.view=k;draw()},"");b.setAttribute("aria-pressed",U.view===k);v.append(b)}tools.append(v);const k=L.filter(you).length;if(k){const b=btn(`Action needed (${k})`,e=>select(U,"you:",L,more1(e)),"needs");b.id="b-"+p.id+"you";b.setAttribute("aria-pressed",on(U,"you:"));tools.append(b)}}
-    if(U.view==="steps"){const shut=L.filter(s=>!open.has(s.key));const at=full?tools:sum,gap=()=>full||at.append(" · ");if(shut.length)gap(),at.append(btn("Expand all",()=>{L.forEach(s=>open.add(s.key));draw()}));if(shut.length<L.length)gap(),at.append(btn("Collapse all",()=>{L.forEach(s=>open.delete(s.key));draw()}))}
-    if(full&&U.view==="map"){const z=el("div","zoom");for(const[t,a,f]of[["−","Zoom out",m=>m.zoom(1/1.3)],["+","Zoom in",m=>m.zoom(1.3)],["Fit","Fit the whole chart",m=>m.whole()]]){const b=btn(t,()=>f(sec.querySelector(".map")),"");b.setAttribute("aria-label",a);z.append(b)}tools.append(z)}
-    if(full)sec.append(tools);
-    const can=k=>L.some(s=>s.sets.some(x=>x.startsWith(k))),list=U.view==="steps",kinds=[!list&&"step",(L.names.length||U.view!=="timeline"&&can("line:"))&&"line",can("loop:")&&"loop"].filter(Boolean),touch=matchMedia("(pointer:coarse)").matches;
-    if(!U.hi&&full&&(kinds.length||L.some(you)))sec.append(el("div","pickh",kinds.length?`Select a ${kinds.join(", ").replace(/, ([^,]*)$/," or $1")}. ${touch?"Touch and hold":"Shift-click"} to select ${list?"several, or single steps":"several"}.`:""));
-    if(U.hi){const S=L.filter(s=>hit(s,U.hi)),one=U.hi.length===1&&U.hi[0],h=el("div","pickd"),b=el("b"),c=el("span","sw"),dn=S.filter(s=>s.status==="done").length;c.style.setProperty("--c",L.color(one));b.append(...one&&!isSet(one)?[c]:[],title(L,U.hi));b.title=title(L,U.hi);
-      const q=S.filter(s=>s.question).length,w=S.length-q;h.append(b,el("span","",one&&one.startsWith("step:")?left(S[0]):/^you:./.test(one)?S.length+(S.length===1?" step":" steps"):one==="you:"?[q&&q+(q===1?" input":" inputs"),w&&w+(w===1?" approval":" approvals")].filter(Boolean).join(", "):`${dn} of ${S.length} done`+(dn<S.length?` · likely done ${day(Math.max(...S.map(s=>s.end)))}`:"")+(one&&!isSet(one)&&S[0].maybe?`, only if we choose ${S[0].if}`:"")),btn(U.only?"Show others":"Hide others",()=>{U.only=!U.only;draw()}),btn("Show all",()=>clear(U)));const m=h.children[1];m.className="sum2";m.replaceChildren(...m.textContent.split(" · ").map((x,i)=>el("span","",(i?"· ":"")+x)));sec.append(h)}
-    sec.L=U.L=L;U.info=k=>k.startsWith("loop:")?L.by[k.slice(5)]?.repeat.details:k==="shared:"?"These steps aren’t in a branch, like the ones before the work splits or after it comes back together.":isSet(k)?"":p.branches?.[k];U.view==="timeline"?timeline(sec,L,U,p.id,now):U.view==="map"?map(sec,L,U,p.id):steps(sec,L,U,p.id);sec.U=U;if(U.hi&&(U.view==="timeline"||U.view==="map"&&!sec.noted))below(sec,L,U);else if(U.hi&&U.view==="map")sec.querySelector(".map").after(about(U,U.hi,true))}
-  const S=all.flatMap(x=>x[1]),last=Math.max(...plans.map(x=>ms(x.updated))),m=Math.round((now-last)/6e4),old=m>=180&&S.some(s=>s.status==="running");
-  $("foot").replaceChildren(el("span",old?"warn":"",last>0?`Updated ${m<1?"just now":m<60?m+" min ago":m<2880?Math.round(m/60)+" h ago":Math.round(m/1440)+" days ago"}`:""),S.some(s=>s.status==="running"&&!s.total)?". Striped bar: expected progress, from the clock.":"");
-  if(keep)$(keep)?.focus()}
-const fail=t=>{if(!plans)$("main").replaceChildren(el("p","",t))};
-(async()=>{
-  const timer=setTimeout(()=>fail("Still can't reach the saved status. Reload to try again."),1e4);
-  // A plan can be saved as is, or inside {"short-name": plan} like the template.
-  const unwrap=p=>p.steps?.length?[p]:Object.entries(p).filter(([,x])=>x?.steps?.length).map(([k,x])=>({...x,id:p.id+"-"+k}));
-  const show=list=>{clearTimeout(timer);plans=list.flatMap(unwrap);draw()},db=await window.claude?.use?.("db");
-  if(db)return db.collection("plans").onSnapshot(q=>show(q.docs.map(d=>({...d.data(),id:d.id}))),()=>fail("Couldn't load the status. Reload to try again."));
-  // Outside Claude: read plans.json next to this page, as {"short-name": plan}.
-  const load=async()=>{try{const r=await fetch("plans.json",{cache:"no-store"});if(!r.ok)throw 0;show(Object.entries(await r.json()).map(([id,p])=>({...p,id})))}
-    catch{clearTimeout(timer);fail(window.claude?"Sign in to Claude to see the live status.":"Couldn't load plans.json. It should be next to this page, on a web server.")}};
-  load();setInterval(load,15e3)})();
-setInterval(draw,3e4);
-// Clicking blank space in or near a view goes back to the whole plan. main needs its own handler for this to work on iPhones.
-$("main").onclick=()=>{};
-// Touch and hold does what shift-click does.
-const PICK="[data-b],[data-s],.st,.gb,.lb,.row,.needs";let held;
-$("main").addEventListener("pointerdown",e=>{
-  const n=e.target.closest(PICK);clearTimeout(held);if(e.pointerType!=="touch"||!e.isPrimary||!n)return;const x=e.clientX,y=e.clientY,t=e.target,off=()=>{clearTimeout(held);removeEventListener("pointermove",mv);removeEventListener("pointerup",off);removeEventListener("pointercancel",off)},mv=e=>{if(!e.isPrimary||Math.hypot(e.clientX-x,e.clientY-y)>8)off()};
-  addEventListener("pointermove",mv);addEventListener("pointerup",off);addEventListener("pointercancel",off);
-  held=setTimeout(()=>{off();if(!t.isConnected)return;
-    t.dispatchEvent(new MouseEvent("click",{bubbles:true,shiftKey:true}));const stop=e=>{e.stopPropagation();e.preventDefault()};addEventListener("click",stop,true);addEventListener("pointerup",()=>setTimeout(()=>removeEventListener("click",stop,true),50),{once:true})},450)});
-$("main").addEventListener("contextmenu",e=>{if(e.pointerType==="touch"&&e.target.closest(PICK))e.preventDefault()});
-$("main").addEventListener("mousedown",e=>{if(e.shiftKey&&e.target.closest(PICK))e.preventDefault()});
-addEventListener("click",e=>{
-  if(e.target.closest("button,a,.card,.more,.tools,.pickd,.below,.ask,.st,.note,[data-b],[data-s],header")||!getSelection().isCollapsed)return;
-  for(const sec of document.querySelectorAll("section")){const U=sec.U,v=sec.querySelector(".steps,.gantt,.map")?.getBoundingClientRect(),near=80;
-    if(!v||e.clientX<v.left-near||e.clientX>v.right+near||e.clientY<v.top-near||e.clientY>v.bottom+near)continue;
-    if(U.hi)clear(U)}});
-addEventListener("keydown",e=>{if(e.key==="Escape")for(const U of Object.values(ui))if(U.hi)clear(U)});
-document.fonts?.ready.then(draw);
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#fff, #141517);
+  --ink: light-dark(#141517, #f1f2f3);
+  --dim: light-dark(#5b5f66, #a3a8b0);
+  --line: light-dark(#b4b8be, #5c6169);
+  --track: light-dark(#e9eaec, #2b2d31);
+  --hot: #ff4f00;
+  --hottext: light-dark(#bd3a00, #ff8a55);
+  /* One color per branch, in the order the branches appear. The seventh and later ones share the gray. */
+  --b0: light-dark(#257de0, #338ced);
+  --b1: light-dark(#00b894, #00a888);
+  --b2: light-dark(#f2a600, #d28e05);
+  --b3: light-dark(#ee7fac, #e24d8b);
+  --b4: light-dark(#008a17, #0aac23);
+  --b5: light-dark(#6a4ce2, #9887ef);
+  --b6: light-dark(#82878f, #858b94);
 }
+:root[data-theme="light"] { color-scheme: light }
+:root[data-theme="dark"] { color-scheme: dark }
+* { box-sizing: border-box; min-width: 0 }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.4 Geist, Inter, system-ui, sans-serif; padding: 28px max(16px, 5vw) 40px; overflow-x: clip }
+main, footer { max-width: 900px; margin: auto }
+footer { margin-top: 26px; font-size: 14px; color: var(--dim) }
+section { position: relative }
+section + section { margin-top: 52px }
+button { font: inherit; color: inherit; cursor: pointer }
+button:focus-visible { outline: 2px solid var(--ink) }
+.warn { color: var(--hottext); font-weight: 500 }
+.off { opacity: .4 }
+.swatch { display: inline-block; flex: none; width: 11px; height: 11px; border-radius: 3px; margin-right: 8px; background: var(--c) }
+.link { border: 0; background: none; padding: 4px 0; font-weight: 500; text-decoration: underline; text-underline-offset: 3px }
+
+/* The top of a plan */
+h1 { font-size: clamp(24px, 4vw, 30px); line-height: 1.15; font-weight: 600; letter-spacing: -.015em; margin: 0 0 6px }
+.goal { margin: 0 0 10px; color: var(--dim); max-width: 68ch }
+.goal .link { color: var(--ink) }
+.big { font-size: 18px; font-weight: 500; margin: 0 0 2px }
+.sum { margin: 0; color: var(--dim) }
+.sum.last { margin-bottom: 18px }
+.sum b { font-weight: 500; color: var(--ink) }
+.sum .link { color: var(--ink) }
+.sum .link.warn { color: var(--hottext); padding: 0 }
+.ask { background: color-mix(in srgb, var(--hot) 9%, var(--bg)); border-radius: 10px; padding: 12px 16px; margin: 0 0 18px }
+.ask b { display: block; font-weight: 600; color: var(--hottext) }
+.ask div { margin-top: 4px }
+.key { margin: 12px 0 0; font-size: 14px; color: var(--dim) }
+.key b { display: inline-block; width: 20px; border-radius: 5px; background: var(--hot); color: #141517; text-align: center; font-weight: 700; margin-right: 6px }
+
+/* The buttons above a view */
+.tools { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: center; margin: 0 0 12px }
+.tools .link { font-size: 15px; font-weight: 400; padding: 6px 0 }
+.views, .zoom { display: flex; border: 1px solid var(--line); border-radius: 8px; padding: 2px }
+.views button, .zoom button { border: 0; border-radius: 6px; background: none; font-size: 15px; padding: 5px 12px; min-height: 34px }
+.views button { color: var(--dim) }
+.views button[aria-pressed="true"] { background: var(--track); color: var(--ink); font-weight: 500 }
+.zoom { margin-left: auto }
+.zoom button { min-width: 34px; padding: 0 10px }
+.zoom button:hover { background: var(--track) }
+.needs { border: 1.5px solid var(--hot); border-radius: 8px; background: none; color: var(--hottext); font-size: 15px; font-weight: 500; padding: 6px 12px }
+.needs:hover, .needs[aria-pressed="true"] { background: color-mix(in srgb, var(--hot) 14%, var(--bg)) }
+
+/* What is selected, or a hint. Both have the same height, so the view below never moves. */
+.pickd, .pickh { display: flex; height: 32px; gap: 0 16px; margin: 0 0 6px; white-space: nowrap; color: var(--dim) }
+.pickh { align-items: center; font-size: 15px }
+.pickd { align-items: baseline }
+.pickd > * { flex: none }
+.pickd b { max-width: calc(100% - 270px); overflow: hidden; text-overflow: ellipsis; font-size: 18px; font-weight: 600; color: var(--ink) }
+.pickd .state { flex: 0 1000 auto; display: flex; flex-wrap: wrap; gap: 0 5px; height: 24px; overflow: hidden }
+.pickd .link { font-size: 15px; font-weight: 400; color: var(--ink) }
+.about { font-size: 15px; max-width: 68ch; margin: 10px 0 12px }
+.about p { margin: 0 0 6px }
+
+/* The list of steps */
+.steps { position: relative }
+.steps > svg { position: absolute; left: 0; top: 0; height: 100%; overflow: visible; pointer-events: none }
+.steps .about { margin: 6px 0 10px; padding: 0 6px }
+.row { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) 148px; gap: 4px 18px; align-items: center; width: 100%; min-height: 56px; padding: 6px 8px; margin: 0; border: 0; border-radius: 8px; background: none; text-align: left }
+.row:hover { background: color-mix(in srgb, var(--track) 45%, transparent) }
+.row.off:hover, .row.off:focus-within { opacity: .85 }
+.row.you { box-shadow: inset 0 0 0 1.5px var(--hot); background: color-mix(in srgb, var(--hot) 9%, transparent) }
+.row.you + .row.you { margin-top: 4px }
+.name { font-size: 17px }
+.time { text-align: right; font-variant-numeric: tabular-nums }
+.running .name, .running .time { font-weight: 600 }
+.done .name, .done .time { color: var(--dim) }
+.ok { font-size: 14px; color: var(--dim) }
+.ok.warn { color: var(--hottext) }
+.bar { display: block; height: 14px; border-radius: 7px; background: var(--track); overflow: hidden }
+.bar i { display: block; height: 100%; border-radius: 7px; background: var(--c) }
+.bar i.guess { background: repeating-linear-gradient(115deg, var(--c) 0 5px, color-mix(in srgb, var(--c) 45%, var(--bg)) 5px 9px) }
+.count { font-size: 14px; color: var(--dim); font-variant-numeric: tabular-nums }
+.more { padding: 0 8px 14px; font-size: 15px; color: var(--dim); max-width: 62ch }
+.more p { margin: 0 0 10px }
+.more .link { color: var(--ink) }
+.below { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 6px }
+
+/* Lines and dots, in the list and in Flow. A wide invisible line (.hit) on top of each line makes it easy to click. */
+.hit { fill: none; stroke: transparent; pointer-events: stroke; cursor: pointer }
+svg [data-b] { outline: none }
+svg [data-s] { pointer-events: all; cursor: pointer }
+svg [aria-pressed="true"] .v:not(.off) { stroke-width: 5 }
+svg .h .v, svg [data-b]:focus-visible .v { stroke-width: 5.5 }
+svg .lp[aria-pressed="true"] .v { stroke-width: 3 }
+svg .lp.h .v, svg .lp:focus-visible .v { stroke-width: 3.5 }
+svg [data-s]:hover, .map .st:hover circle:first-of-type, .map .st:hover .dia { stroke-width: 6 }
+
+/* What shows when you point at something: a line's name (.tip) or a step's short details (.peek) */
+.tip { position: absolute; z-index: 4; pointer-events: none; background: var(--ink); color: var(--bg); font-size: 14px; font-weight: 500; padding: 4px 9px; border-radius: 6px; white-space: nowrap; transform: translate(14px, -50%) }
+.tip.wide { white-space: normal; width: max-content; max-width: 270px; font-weight: 400; line-height: 1.4; padding: 7px 11px }
+.tip b { display: block; font-weight: 600 }
+.peek { position: absolute; z-index: 5; pointer-events: none; width: max-content; max-width: min(300px, calc(100vw - 32px)); padding: 8px 12px; font-size: 14px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 24px rgb(0 0 0 / .18) }
+.peek b { font-weight: 600 }
+.peek p { margin: 2px 0 0; color: var(--dim) }
+.peek p.warn, .note p.warn { color: var(--hottext) }
+
+/* Timeline: a label (.lb) and a track (.gt) per row, with a bar (.gb) per step and a title (.gx) beside bars that are too short for it */
+.gantt { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); margin-top: 4px }
+.lb { display: flex; align-items: center; border: 0; border-top: 1px solid var(--track); background: none; font-size: 15px; font-weight: 500; text-align: left; padding: 0 12px 0 0; max-width: 130px }
+button.lb:hover { text-decoration: underline; text-underline-offset: 3px }
+.lb.solo { max-width: min(34vw, 230px); font-weight: 400; line-height: 1.25 }
+.lb.rounds { font-size: 14px; color: var(--dim) }
+.gt { position: relative; border-top: 1px solid var(--track) }
+.gb { position: absolute; z-index: 1; height: 32px; border: 1.5px solid var(--c); border-radius: 6px; padding: 0 7px; background: none; font-size: 14px; text-align: left; overflow: hidden; white-space: nowrap }
+.gb.done { background: var(--track); border-color: transparent; color: var(--dim) }
+.gb.running { background: color-mix(in srgb, var(--c) 9%, var(--bg)); font-weight: 600 }
+.gb.maybe { border-style: dashed }
+.gb.sel, .gb:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px }
+.gb.hot { border: 2.5px solid var(--hot); background: var(--hot); color: #141517; font-weight: 600 }
+.gb.dec { width: 20px; height: 20px; margin: 6px 0 0 -10px; padding: 0; border: 3px solid var(--ink); border-radius: 2px; background: var(--bg); transform: rotate(45deg); z-index: 2 }
+.gb.dec.hot { border-color: var(--hot); background: var(--hot) }
+.gb.hot.tiny::after { content: "?"; position: absolute; inset: 0; font-weight: 700; line-height: 27px; text-align: center }
+.gb.dec.hot::after { transform: rotate(-45deg); font-size: 12px; line-height: 14px }
+.gb.round { height: 24px; line-height: 21px; font-size: 13px; font-weight: 400 }
+.gb.round.running { font-weight: 600 }
+.gb.again { border-style: dashed; color: var(--dim) }
+div.gb { cursor: default }
+button.gb.round:hover { border-color: var(--ink); color: var(--ink) }
+.gx { position: absolute; line-height: 32px; font-size: 14px; color: var(--dim); white-space: nowrap; pointer-events: none }
+.gx.hot { color: var(--hottext); font-weight: 600 }
+.nowl { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--ink); pointer-events: none }
+.ax { position: relative; height: 28px; border-top: 1px solid var(--track); font-size: 14px; color: var(--dim) }
+.ax span { position: absolute; top: 3px; transform: translateX(-50%) }
+.ax .now { color: var(--ink); font-weight: 600 }
+
+/* Flow: the chart, and notes that hang from the selected steps */
+.map { position: relative; left: 50%; transform: translateX(-50%); width: max(100%, min(1180px, 90vw)); padding-bottom: 6px; overflow: hidden; cursor: grab; touch-action: pan-y }
+.map.free { touch-action: none }
+.map.drag, .map.drag * { cursor: grabbing !important }
+.map svg { display: block }
+.map text { font-size: 13px; fill: var(--ink); paint-order: stroke; stroke: var(--bg); stroke-width: 4px; text-anchor: middle; pointer-events: none }
+.map text.done { fill: var(--dim) }
+.map text.running { font-weight: 600 }
+.map text.you { fill: var(--hottext); font-weight: 600 }
+.map .lp[data-b] text { pointer-events: all; cursor: pointer }
+.map .st { cursor: pointer }
+.map .st:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px }
+.stem { fill: none; stroke-width: 1.5 }
+.note { position: absolute; border-top: 3px solid var(--c); padding: 8px 4px 10px; font-size: 14px; line-height: 1.4; cursor: auto; touch-action: auto }
+.note b { display: block; margin: 0 0 2px; font-size: 15px; font-weight: 600; line-height: 1.3 }
+.note p { margin: 0 0 6px; color: var(--dim) }
+.note .more { padding: 0 }
+
+/* Touch and hold selects, so it must not also select text. */
+.row, .gb, .lb, .map { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none }
+.note { -webkit-user-select: text; user-select: text }
+
+@media (max-width: 600px) {
+  .row { grid-template-columns: minmax(0, 1fr) auto; padding-block: 9px }
+  .mid { grid-column: 1 / -1; order: 3 }
+  .time { align-self: start }
+  .zoom { order: 1 }
+  .needs { order: 2 }
+  .pickd, .pickh { height: 58px }
+  .pickh { align-items: flex-start; white-space: normal; line-height: 1.35 }
+  .pickd { flex-wrap: wrap; align-content: flex-start }
+  .pickd b { flex: 1 0 100%; max-width: 100% }
+  .pickd .state { flex: 0 1 auto; max-width: calc(100% - 180px) }
+}
+</style></head><body>
+<main id="main"><p>Loading…</p></main><footer id="foot"></footer>
+<script type="module">
+// A plan is saved as JSON, and this page only draws it. To update the page, change the plan, not this file.
+// In order: small helpers, working out a plan's times, selecting, lines and dots, the three views (Steps, Timeline, Flow), the whole page, and loading the plans.
+
+// ---- Helpers
+
+const HOUR = 36e5, NS = "http://www.w3.org/2000/svg";
+const byId = id => document.getElementById(id);
+const el = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+};
+// Every button has an id, so it can get the focus back after the page redraws.
+const button = (id, cls, text, onclick, attrs = {}) => {
+  const b = el("button", cls, text);
+  b.type = "button";
+  b.id = id;
+  b.onclick = onclick;
+  for (const k in attrs) b.setAttribute(k, attrs[k]);
+  return b;
+};
+const draws = (parent, tag, attrs) => {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  parent.append(e);
+  return e;
+};
+const time = t => Date.parse(t) || 0;
+const number = x => Number(x) || 0;
+const list = x => [].concat(x ?? []);
+const clamp = (x, low, high) => Math.max(low, Math.min(high, x));
+const flip = (set, x) => (set.has(x) ? set.delete(x) : set.add(x));
+const capital = t => t[0].toUpperCase() + t.slice(1);
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const joined = (words, last = "and") => (words.length > 1 ? `${words.slice(0, -1).join(", ")} ${last} ${words.at(-1)}` : words.join(""));
+const shortList = words => (words.length > 3 ? `${words.slice(0, 2).join(", ")} and ${words.length - 2} more` : joined(words));
+const paragraphs = t => String(t || "").split(/\n\s*\n/).filter(x => x.trim());
+const firstSentence = t => (paragraphs(t)[0] || "").split(/(?<=[.!?])\s/)[0];
+const isEnter = e => e.key === "Enter" || e.key === " ";
+
+// ---- Times in words
+
+const half = x => {
+  const r = x < 10 ? Math.round(x * 2) / 2 : Math.round(x);
+  return (Math.floor(r) || r % 1 ? "" : "0") + (Math.floor(r) || "") + (r % 1 ? "½" : "");
+};
+const range = (a, b) => {
+  if (b < 1) return a * 60 < 5 ? `under ${Math.max(5, Math.ceil(b * 12) * 5)} min` : `${Math.round(a * 12) * 5}–${Math.ceil(b * 12) * 5} min`;
+  if (a < 0.25) return `under ${half(b)} hour${b > 1 ? "s" : ""}`;
+  const x = half(a), y = half(b);
+  return (x === y ? x : `${x}–${y}`) + (y === "1" || y === "½" ? " hour" : " hours");
+};
+const roughly = hours => (hours < 1 ? Math.max(5, Math.round(hours * 12) * 5) + " min" : plural(Math.round(hours), "hour"));
+const day = t => {
+  const midnight = x => new Date(x).setHours(0, 0, 0, 0), days = Math.round((midnight(t) - midnight(Date.now())) / 864e5);
+  if (days <= 0) return "today";
+  if (days === 1) return "tomorrow";
+  return new Date(t).toLocaleDateString(undefined, days < 7 ? { weekday: "long" } : { month: "short", day: "numeric" });
+};
+
+// ---- Working out a plan
+
+// Returns the plan's steps in time order (what's done, then what's running, then what comes next), with everything the views need.
+// choices says which way each open decision goes. Steps that belong to another option are left out.
+function derive(plan, now, choices = {}) {
+  const saved = plan.steps || [], decisions = saved.filter(s => s.options), chosen = d => d.chosen || choices[d.name];
+  const waiting = saved
+    .map((s, i) => ({ ...s, id: s.name, i, key: plan.id + "-" + i, branch: s.branch || "" }))
+    .filter(s => !s.if || decisions.every(d => !d.options.includes(s.if) || !chosen(d) || chosen(d) === s.if));
+  const known = new Set(waiting.map(s => s.id)), byName = {}, steps = [];
+  for (const s of waiting) {
+    s.needs = list(s.after).filter(i => known.has(i) && i !== s.id);
+    s.maybe = !!s.if && decisions.some(d => d.options.includes(s.if) && !d.chosen);
+    s.groups = [];
+    timeLeft(s, plan, now);
+  }
+  while (waiting.length) {
+    let ready = waiting.filter(s => s.needs.every(i => byName[i]));
+    // Steps that wait for each other in a circle: start with the first one.
+    if (!ready.length) {
+      ready = [waiting[0]];
+      ready[0].needs = ready[0].needs.filter(i => byName[i]);
+    }
+    for (const s of ready) {
+      const before = s.needs.map(i => byName[i]);
+      s.soonest = s.least * HOUR + Math.max(now, ...before.map(p => p.soonest));
+      s.latest = s.most * HOUR + Math.max(now, ...before.map(p => p.latest));
+      s.roundEnd = Math.max(now, (s.soonest + s.latest) / 2);
+      if (s.repeat) addRounds(s, byName);
+      s.start =
+        s.started && s.status !== "planned" ? time(s.started)
+        : s.status === "done" ? Math.max(0, ...before.map(p => p.start))
+        : Math.max(now, ...before.map(p => (p.soonest + p.latest) / 2));
+    }
+    const isDone = s => s.status === "done";
+    const next = ready.sort((x, y) => isDone(y) - isDone(x) || x.start - y.start || x.i - y.i)[0];
+    byName[next.id] = next;
+    steps.push(next);
+    waiting.splice(waiting.indexOf(next), 1);
+    for (const s of next.loop || []) {
+      s.times = (s.times || 1) * (next.repeat.max || 2);
+      if (next.loop.length > 1) s.groups.push("loop:" + next.id);
+    }
+  }
+  const allBranches = [...new Set(saved.map(s => s.branch).filter(Boolean))];
+  steps.color = b => (b ? `var(--b${Math.min(6, allBranches.indexOf(b))})` : "var(--line)");
+  steps.byName = byName;
+  steps.branches = allBranches.filter(b => steps.some(s => s.branch === b));
+  findLines(steps);
+  for (const s of steps) {
+    const nextStarts = steps.filter(x => x.needs.includes(s.id) && x.status !== "planned").map(x => x.start);
+    s.end =
+      s.status !== "done" ? Math.max(now, (s.soonest + s.latest) / 2)
+      : s.finished ? time(s.finished)
+      : Math.min(now, s.start + ((s.low + s.high) / 2) * HOUR, ...nextStarts);
+  }
+  return steps;
+}
+// Some of the steps, with the same extras as the whole list.
+const part = (steps, some) => Object.assign([...some], { color: steps.color, byName: Object.fromEntries(some.map(s => [s.id, s])), branches: steps.branches.filter(b => some.some(s => s.branch === b)) });
+
+// How far along a step is, and the least and most hours it has left. A count like "312 of 750 rounds" gives a better answer than the clock.
+function timeLeft(s, plan, now) {
+  const hours = list(s.hours), [, count, total] = (/^\s*([\d.,]+) of ([\d.,]+)/.exec(s.progress || "") || []).map(x => number(x.replace(/,/g, "")));
+  const running = s.status === "running", spent = s.started ? (now - time(s.started)) / HOUR : 0;
+  s.low = number(hours[0]);
+  s.high = Math.max(s.low, number(hours[1]));
+  s.counted = total > 0;
+  s.part =
+    s.status === "done" ? 1
+    : s.counted ? Math.min(1, count / total)
+    : running ? Math.min(0.95, spent / ((s.low + s.high) / 2 || 1))
+    : 0;
+  s.least = s.low;
+  s.most = s.high;
+  if (s.status === "done") s.least = s.most = 0;
+  if (!running) return;
+  s.least = Math.max(0, s.low - spent);
+  s.most = s.high - spent;
+  if (s.counted && s.part >= 0.05) {
+    const spentAtCount = plan.updated ? (time(plan.updated) - time(s.started)) / HOUR : spent, left = spentAtCount / s.part - spent;
+    s.least = Math.max(0, left * 0.85);
+    s.most = Math.max(0.1, left * 1.15);
+  }
+  s.late = s.most <= 0;
+  s.over = -s.most;
+  if (s.late) s.most = 0;
+}
+
+// A loop's last step has "repeat". This finds the loop's steps, and adds the rounds that might still come to the latest finish.
+function addRounds(s, byName) {
+  const { from, round = 1, max = round + 1 } = s.repeat;
+  const reaches = p => p.id === from || p.needs.some(n => byName[n] && reaches(byName[n]));
+  s.loop = [];
+  const add = p => {
+    if (!p || s.loop.includes(p) || (p !== s && !reaches(p))) return;
+    s.loop.push(p);
+    if (p.id !== from) p.needs.forEach(n => add(byName[n]));
+  };
+  add(s);
+  if (s.status === "done") return;
+  s.moreRounds = Math.max(0, max - round);
+  const roundHours = byName[from] ? s.loop.reduce((sum, p) => sum + p.high * (p.times || 1), 0) : s.high;
+  s.latest += s.moreRounds * HOUR * roundHours;
+}
+
+// Steps without a branch still form lines: runs of steps, up to where the work splits or joins.
+function findLines(steps) {
+  const after = s => steps.filter(x => x.needs.includes(s.id)), line = {};
+  const plain = steps.filter(s => !s.branch);
+  for (const s of plain) {
+    const p = s.needs.length === 1 && steps.byName[s.needs[0]];
+    line[s.id] = p && !p.branch && after(p).length === 1 ? line[p.id] : "line:" + s.id;
+  }
+  if (!steps.branches.length && new Set(Object.values(line)).size < 2) return;
+  for (const s of plain) {
+    s.line = line[s.id];
+    s.goesOn = after(s).length === 1;
+    s.groups.push(s.line);
+  }
+}
+
+function headline(steps, plan, now) {
+  if (allDone(steps)) return "Done";
+  const open = steps.filter(s => s.options && !s.chosen).slice(0, 4);
+  if (open.length) {
+    let ways = [{}];
+    for (const d of open) ways = ways.flatMap(w => d.options.map(o => ({ ...w, [d.name]: o })));
+    const ends = ways.map(w => Math.max(...derive(plan, now, w).map(s => s.end))), first = day(Math.min(...ends)), last = day(Math.max(...ends));
+    if (first === last) return "Likely done " + first;
+    if (open.length > 1) return `Likely done ${first} to ${last}, depending on the decisions`;
+    return "Likely done " + open[0].options.map((o, i) => `${day(ends[i])} with ${o}`).join(", or ");
+  }
+  const first = day(Math.max(...steps.map(s => s.soonest))), last = day(Math.max(...steps.map(s => s.latest)));
+  if (first === last) return "Likely done " + first;
+  return `Likely done ${first} ${/\d/.test(first) && /\d/.test(last) ? "to" : "or"} ${last}`;
+}
+
+// ---- A step in words
+
+const allDone = steps => steps.every(s => s.status === "done");
+const asks = s => !!s.question && s.status !== "done";
+const needsYou = s => asks(s) || (!s.agreed && s.status !== "done");
+const need = s => (s.question ? "input needed" : "approval needed");
+const waitsFor = (s, steps) => s.needs.map(i => steps.byName[i]).filter(p => p && p.status !== "done");
+const roundOf = r => (r.round ? `round ${r.round}${r.max ? " of up to " + r.max : ""}` : "");
+const rounds = s => (roundOf(s.repeat) ? capital(roundOf(s.repeat)) + (s.repeat.until ? ", until " + s.repeat.until : "") : "Repeats" + (s.repeat.until ? " until " + s.repeat.until : ""));
+const left = s =>
+  s.status === "done" ? "Done"
+  : s.options ? "Decision"
+  : s.late ? roughly(s.over) + " over"
+  : s.status === "running" ? range(s.least, s.most) + " left"
+  : range(s.least, s.most);
+const state = s => el("p", needsYou(s) ? "warn" : "", [needsYou(s) && capital(need(s)), left(s), s.status === "running" && s.counted && s.progress].filter(Boolean).join(" · "));
+const label = s => `${s.name}, ${left(s)}${needsYou(s) ? ", " + need(s) : ""}`;
+
+// Everything we know about a step.
+function details(s, ui) {
+  const d = el("div", "more"), p = t => d.append(el("p", "", t)), waits = waitsFor(s, ui.steps), { repeat } = s;
+  if (asks(s)) p(s.question);
+  paragraphs(s.details).forEach(p);
+  if (!s.agreed && s.status === "planned") p("We won’t start this step until you approve it. You can answer in the chat, or comment here if you’d change something.");
+  if (waits.length) p(`Waits for ${shortList(waits.map(x => x.name))}.`);
+  if (repeat) p(`↻ ${repeat.from && repeat.from !== s.id ? "Back to " + repeat.from : "Repeats"}${repeat.until ? " until " + repeat.until : ""}.` + (repeat.round && s.status !== "done" ? ` This is ${roundOf(repeat)}.` : ""));
+  if (s.status !== "done" && s.high && !s.options) p(s.late ? `We expected this step to take ${range(s.low, s.high)}, and it has taken ${roughly(s.high + s.over)} so far.` : `This step should take ${range(s.low, s.high)} in total.`);
+  if (s.branch && !isOn(ui, s.branch)) {
+    const line = el("p", "", "Part of ");
+    line.append(button("p-" + s.key, "link", s.branch, () => select(ui, s.branch)));
+    d.append(line);
+  }
+  return d;
+}
+
+// ---- Selecting
+
+// Each plan on the page has a ui object that lasts across redraws. ui.selected is null, or a list of what is selected:
+//   a branch's name      "step:" + a step       "loop:" + the loop's last step     "line:" + the first step of a line without a name
+//   "shared:" for the steps outside every branch     "you:", "you:input" or "you:approval" for the steps that need the person
+// ui.only hides everything else.
+const uis = {}, open = new Set();
+const isBranch = key => !!key && !/^(step|loop|line|shared|you):/.test(key);
+const isIn = (s, key) =>
+  key === "you:" ? needsYou(s)
+  : key === "you:input" ? asks(s)
+  : key === "you:approval" ? needsYou(s) && !s.agreed
+  : key === "shared:" ? !s.branch
+  : s.branch === key || "step:" + s.id === key || s.groups.includes(key);
+const isOn = (ui, key) => !!ui.selected?.includes(key);
+const isLit = (ui, s) => !ui.selected || ui.selected.some(key => isIn(s, key));
+const wantsMore = e => e.shiftKey || e.metaKey || e.ctrlKey;
+const selects = (ui, key) => e => select(ui, key, wantsMore(e));
+
+function nameOf(steps, key) {
+  const fixed = { "shared:": "Shared steps", "you:": "Action needed", "you:input": "Input needed", "you:approval": "Approval needed" }[key];
+  if (fixed || isBranch(key)) return fixed || key;
+  if (key.startsWith("step:")) return key.slice(5);
+  if (key.startsWith("loop:")) return "↻ " + rounds(steps.byName[key.slice(5)]);
+  const inLine = steps.filter(s => isIn(s, key));
+  return inLine.length < 2 ? inLine[0].name : `${inLine[0].name} → ${inLine.length > 2 ? "… → " : ""}${inLine.at(-1).name}`;
+}
+// What a branch or a loop is for, when the plan says.
+const purposeOf = (ui, key) =>
+  key === "shared:" ? "These steps aren’t in a branch, like the ones before the work splits or after it comes back together."
+  : key.startsWith("loop:") ? ui.steps.byName[key.slice(5)]?.repeat.details
+  : ui.plan.branches?.[key];
+
+// Selects one thing, or with add, adds it to the selection or takes it out. Selecting the same thing again clears the selection.
+function select(ui, key, add) {
+  const old = ui.selected || [], isStep = key.startsWith("step:"), members = ui.steps.filter(s => isIn(s, key));
+  const around = add && isStep && !old.includes(key) ? old.filter(k => isIn(members[0], k)) : [];
+  let next;
+  if (!add) next = old.length === 1 && old[0] === key ? [] : [key];
+  else if (old.includes(key)) next = old.filter(k => k !== key);
+  // Taking one step out of a selected branch or loop leaves its other steps selected.
+  else if (around.length) next = [...old.filter(k => !around.includes(k)), ...ui.steps.filter(s => s !== members[0] && around.some(k => isIn(s, k))).map(s => "step:" + s.id)];
+  else next = [...old.filter(k => !(k.startsWith("step:") && members.some(s => isIn(s, k)))), key];
+  const before = rowTops();
+  setSelected(ui, [...new Set(next)], add && ui.only);
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  for (const [id, top] of rowTops()) {
+    const moved = before.get(id) - top;
+    if (moved) byId(id).animate([{ transform: `translateY(${moved}px)` }, { transform: "none" }], { duration: 320, easing: "cubic-bezier(.2,.8,.2,1)" });
+  }
+}
+const rowTops = () => new Map([...document.querySelectorAll(".row")].map(r => [r.id, r.getBoundingClientRect().top]));
+const clear = ui => setSelected(ui, [], false);
+function setSelected(ui, keys, only) {
+  // A step selected on its own opens in the list, and so do the steps that need the person. They close again with the selection.
+  ui.opened?.forEach(k => open.delete(k));
+  ui.opened = keys.length === 1 && /^(you|step):/.test(keys[0]) ? ui.steps.filter(s => isIn(s, keys[0]) && !open.has(s.key)).map(s => s.key) : [];
+  ui.opened.forEach(k => open.add(k));
+  ui.selected = keys.length ? keys : null;
+  ui.only = only && !!keys.length;
+  draw();
+}
+
+// ---- Lines and dots, for Steps and Flow
+
+// Lines belong to a group for their branch, line or loop, so the group can be selected and highlighted as one.
+function lineGroups(ui, svg) {
+  const groups = {};
+  return key =>
+    (groups[key] ??= draws(svg, "g", key ? { "data-b": key, id: `g-${ui.id}-${key}`, tabindex: 0, role: "button", "aria-label": nameOf(ui.steps, key) + (isBranch(key) ? " branch" : ""), "aria-pressed": isOn(ui, key) } : {}));
+}
+// Draws one line from step p to step s. It fades unless it's part of the selection.
+function drawLine(ui, group, d, p, s, branch, reach) {
+  const key = group.dataset.b, faded = ui.selected && !isOn(ui, key) && !(isLit(ui, p) && isLit(ui, s)), maybe = [p, s].some(x => x.maybe && x.branch === branch);
+  const color = !branch && isOn(ui, key) ? "var(--ink)" : ui.steps.color(branch);
+  draws(group, "path", { d, class: faded ? "v off" : "v", fill: "none", "stroke-width": branch ? 3.5 : 2.5, "stroke-linecap": "round", "stroke-dasharray": maybe ? "1 7" : "", style: `stroke:${color}` });
+  if (key) draws(group, "path", { d, class: "hit", "stroke-width": reach });
+}
+// A loop is a dashed arrow back to its first step. A loop with more than one step can be selected.
+function drawLoop(ui, svg, d, x, y, turn, s) {
+  const key = "loop:" + s.id, can = s.groups.includes(key), lit = isOn(ui, key) || (s.status !== "done" && s.loop.every(p => isLit(ui, p)));
+  const g = draws(svg, "g", { class: lit ? "lp" : "lp off", ...(can && { "data-b": key, id: `g-${ui.id}-${key}`, tabindex: 0, role: "button", "aria-label": rounds(s) + ", loop", "aria-pressed": isOn(ui, key) }) });
+  draws(g, "path", { d, class: "v", fill: "none", "stroke-width": 2, "stroke-dasharray": "5 4", style: "stroke:var(--ink)" });
+  draws(g, "path", { d: "M0 0l-5 -8h10z", transform: `translate(${x} ${y}) rotate(${turn})`, style: "fill:var(--ink)" });
+  if (can) draws(g, "path", { d, class: "hit", "stroke-width": 20 });
+  return g;
+}
+// How far out each loop's arrow goes: 0 for the innermost, and one more for each loop it overlaps.
+function loopLevels(loops, place) {
+  const placed = [], levels = new Map(), ends = s => [place(s.id), place(s.repeat.from)].sort((a, b) => a - b), size = s => ends(s)[1] - ends(s)[0];
+  for (const s of [...loops].sort((a, b) => size(a) - size(b))) {
+    const [a, z] = ends(s), level = Math.max(0, ...placed.filter(p => p.a <= z && p.z >= a).map(p => p.level + 1));
+    placed.push({ a, z, level });
+    levels.set(s, level);
+  }
+  return levels;
+}
+// A step is a dot, and a decision is a diamond. A question mark means it needs the person.
+function drawDot(steps, svg, x, y, s, attrs = {}) {
+  const running = s.status === "running", done = s.status === "done", hot = needsYou(s), bad = hot || s.status === "stuck", color = steps.color(s.branch), still = "pointer-events:none";
+  if (hot) draws(svg, "circle", { cx: x, cy: y, r: 17, style: `fill:color-mix(in srgb,var(--hot) 24%,var(--bg));${still}` });
+  if (s.options) {
+    const r = hot ? 14 : 11;
+    draws(svg, "path", { ...attrs, class: "dia", d: `M${x} ${y - r}l${r} ${r}l${-r} ${r}l${-r} ${-r}z`, "stroke-width": 3, style: `fill:var(${done ? "--ink" : "--bg"});stroke:var(${bad ? "--hot" : "--ink"})` });
+  } else {
+    draws(svg, "circle", { ...attrs, cx: x, cy: y, r: hot ? 10 : running || bad ? 9 : 7.5, "stroke-width": s.branch ? 3 : 2.5, style: `fill:${done ? color : "var(--bg)"};stroke:${bad ? "var(--hot)" : running && !s.branch ? "var(--ink)" : color}` });
+    if (running && !hot) draws(svg, "circle", { cx: x, cy: y, r: 4.5, style: `fill:${s.branch ? color : "var(--ink)"};${still}` });
+    if (done) draws(svg, "path", { d: `M${x - 3.5} ${y}l2.5 3 4.5-5.5`, fill: "none", "stroke-width": 2, style: `stroke:var(--bg);${still}` });
+  }
+  if (hot) draws(svg, "text", { x, y: y + 4.5, "text-anchor": "middle", style: `font-size:13px;font-weight:700;stroke:none;fill:var(--hottext);${still}` }).textContent = "?";
+}
+// Pointing at a line or loop shows its name and what it's for. Clicking it selects it.
+function lineEvents(ui, box, svg) {
+  const keyAt = e => e.target.closest?.("[data-b]")?.dataset.b;
+  const hide = () => {
+    box.querySelector(".tip")?.remove();
+    svg.querySelectorAll(".h").forEach(g => g.classList.remove("h"));
+  };
+  const show = (key, x, y) => {
+    hide();
+    if (!key) return;
+    const name = nameOf(ui.steps, key), why = firstSentence(purposeOf(ui, key)), tip = el("div", why ? "tip wide" : "tip");
+    tip.append(...(why ? [el("b", "", name), why] : [name]));
+    box.append(tip);
+    const flipped = why && x + tip.offsetWidth + 16 > box.clientWidth;
+    tip.style.left = (flipped ? Math.max(0, x - tip.offsetWidth - 28) : x) + "px";
+    tip.style.top = Math.max(tip.offsetHeight / 2, y) + "px";
+    svg.querySelectorAll("g[data-b]").forEach(g => g.dataset.b === key && g.classList.add("h"));
+  };
+  svg.onpointermove = e => {
+    const r = box.getBoundingClientRect();
+    show(keyAt(e), e.clientX - r.left, e.clientY - r.top);
+  };
+  svg.onfocusin = e => {
+    const r = box.getBoundingClientRect(), t = e.target.getBoundingClientRect();
+    if (e.target.matches("[data-b]:focus-visible")) show(keyAt(e), t.right - r.left, t.top - r.top + 20);
+  };
+  svg.onpointerleave = svg.onfocusout = hide;
+  const act = e => {
+    const step = e.target.dataset.s, key = keyAt(e);
+    if (step) byId("s-" + step).dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: wantsMore(e) }));
+    else if (key) select(ui, key, wantsMore(e));
+  };
+  svg.onclick = act;
+  svg.onkeydown = e => {
+    if (!isEnter(e) || !keyAt(e)) return;
+    e.preventDefault();
+    act(e);
+  };
+}
+// Views that depend on their size get a resized function.
+const resizes = new ResizeObserver(entries => entries.forEach(e => e.target.resized()));
+
+// ---- Parts the views share
+
+// What the selected branches and loops are for.
+function purposes(ui, keys, named = ui.selected?.length > 1) {
+  const d = el("div", "about");
+  for (const key of keys)
+    paragraphs(purposeOf(ui, key)).forEach((text, i) => {
+      const p = el("p");
+      if (named && !i) p.append(el("b", "", nameOf(ui.steps, key) + ": "));
+      p.append(text);
+      d.append(p);
+    });
+  return d.childNodes.length ? d : "";
+}
+// Below a chart: the selected steps with all their details.
+function selectedBelow(ui) {
+  const box = el("div", "below");
+  box.append(purposes(ui, ui.selected));
+  for (const s of ui.steps.filter(s => isLit(ui, s))) box.append(row(ui, s, selects(ui, "step:" + s.id)), details(s, ui));
+  ui.section.append(box);
+}
+// Pointing at a step in Timeline or Flow shows its state, and its question or the first sentence of its details.
+function peekAt(ui, target, s, skip) {
+  let timer;
+  const hide = () => {
+    clearTimeout(timer);
+    hidePeek(ui);
+  };
+  const show = () => {
+    if (!target.isConnected) return;
+    hidePeek(ui);
+    const card = el("div", "peek"), say = asks(s) ? s.question : firstSentence(s.details), waits = waitsFor(s, ui.steps);
+    card.append(el("b", "", s.name), state(s));
+    if (say) card.append(el("p", "", say));
+    if (waits.length) card.append(el("p", "", `Waits for ${shortList(waits.map(x => x.name))}.`));
+    ui.section.append(card);
+    const t = target.getBoundingClientRect(), sec = ui.section.getBoundingClientRect(), w = card.offsetWidth, h = card.offsetHeight, above = t.bottom + 8 + h > innerHeight && t.top > h + 8;
+    card.style.left = Math.max(12, Math.min(document.documentElement.clientWidth - w - 12, t.left + t.width / 2 - w / 2)) - sec.left + "px";
+    card.style.top = (above ? t.top - h - 8 : t.bottom + 8) - sec.top + "px";
+  };
+  target.addEventListener("pointerenter", e => {
+    if (e.pointerType !== "touch" && !skip) timer = setTimeout(show, 120);
+  });
+  target.addEventListener("pointerleave", hide);
+  target.addEventListener("pointerdown", hide);
+}
+const hidePeek = ui => ui.section.querySelector(".peek")?.remove();
+
+// ---- Steps: a list with the lines on its left
+
+function row(ui, s, onclick) {
+  const b = button("s-" + s.key, `row ${s.status}${needsYou(s) ? " you" : ""}`, null, onclick), mid = el("span", "mid"), say = (text, warn) => mid.append(el("span", warn ? "ok warn" : "ok", text));
+  b.style.setProperty("--c", s.branch ? ui.steps.color(s.branch) : "var(--ink)");
+  if (s.status === "running") {
+    const bar = el("span", "bar"), fill = el("i", s.counted ? "" : "guess"), under = [s.progress, s.repeat && "↻ " + rounds(s)].filter(Boolean).join(" · ") || (s.late && `Expected ${range(s.low, s.high)}`);
+    fill.style.width = 100 * s.part + "%";
+    bar.append(fill);
+    mid.append(bar);
+    if (under) mid.append(el("span", "count", under));
+    if (needsYou(s)) say(" " + capital(need(s)), true);
+  } else if (s.status === "done") {
+    if (s.chosen) say(`Chose ${s.chosen}, not ${joined(s.options.filter(o => o !== s.chosen), "or")}`);
+  } else if (needsYou(s)) say(capital(need(s)), true);
+  else if (s.status === "stuck") say("Stuck", true);
+  else {
+    // Waiting for a step in another branch isn't drawn as a line, so the row says it.
+    const other = waitsFor(s, ui.steps).filter(p => p.branch && s.branch && p.branch !== s.branch && branchEnds(ui.steps, p.branch)[1] !== p);
+    if (s.repeat) say("↻ " + rounds(s));
+    else if (s.options) say(joined(s.options, "or") + "?");
+    else if (s.maybe && s.needs.some(i => ui.steps.byName[i]?.options)) say("Only if we choose " + s.if);
+    else say(other.length ? `Waits for ${shortList(other.map(x => x.name))}` : "✓ Approved");
+  }
+  b.append(el("span", "name", s.name), mid, el("span", "time", left(s)));
+  return b;
+}
+function stepsView(ui) {
+  const { steps, section } = ui, box = el("div", "steps"), shown = part(steps, ui.only ? steps.filter(s => isLit(ui, s)) : selectedFirst(ui)), lanes = lanesOf(shown), told = new Set();
+  if (ui.only && ui.selected.length === 1 && isBranch(ui.selected[0])) {
+    for (const p of Object.values(lanes.at)) p.lane = 0;
+    lanes.count = 1;
+  }
+  const svg = draws(box, "svg", {}), loops = loopLevels(shown.filter(s => s.repeat && s.repeat.from !== s.id && lanes.at[s.repeat.from]), id => lanes.at[id].row);
+  const laneWidth = innerWidth < 600 ? Math.min(18, 96 / lanes.count) : 20, loopWidth = loops.size ? laneWidth + 11 * Math.max(...loops.values()) : 0;
+  box.style.paddingLeft = lanes.count * laneWidth + loopWidth + 6 + "px";
+  for (const s of shown) {
+    const news = (ui.selected || []).filter(key => !told.has(key) && isIn(s, key));
+    news.forEach(key => told.add(key));
+    const r = row(ui, s, e => {
+      if (wantsMore(e) && steps.length > 1) select(ui, "step:" + s.id, true);
+      else {
+        if (isLit(ui, s)) flip(open, s.key);
+        else {
+          clear(ui);
+          open.add(s.key);
+        }
+        draw();
+      }
+      byId("s-" + s.key)?.focus();
+      byId("s-" + s.key)?.scrollIntoView({ block: "nearest" });
+    });
+    r.setAttribute("aria-expanded", open.has(s.key));
+    if (!isLit(ui, s)) r.classList.add("off");
+    box.append(purposes(ui, news), r);
+    if (open.has(s.key)) box.append(details(s, ui));
+  }
+  section.append(box);
+  box.resized = () => drawRail(ui, box, svg, lanes, loops, laneWidth);
+  box.resized();
+  resizes.observe(box);
+}
+// Selected branches, lines and loops move up together, below the steps their lines come from. Steps selected one by one stay where they are.
+function selectedFirst({ steps, selected }) {
+  const groups = selected?.filter(key => !key.startsWith("step:")) || [], first = new Set();
+  const lift = s => {
+    if (first.has(s)) return;
+    s.needs.map(i => steps.byName[i]).filter(p => isDrawn(steps, p, s)).forEach(lift);
+    first.add(s);
+  };
+  steps.filter(s => groups.some(key => isIn(s, key))).forEach(lift);
+  return [...new Set([...first, ...steps])];
+}
+function drawRail(ui, box, svg, { at, edges, count }, loops, laneWidth) {
+  const X = lane => 10 + lane * laneWidth, places = Object.values(at), group = lineGroups(ui, svg);
+  // Each dot sits beside the first line of its step's name.
+  const ys = [...box.querySelectorAll(".row")].map(r => {
+    const name = r.querySelector(".name").getBoundingClientRect();
+    return r.offsetTop + name.top - r.getBoundingClientRect().top + Math.min(name.height, 26) / 2;
+  });
+  svg.replaceChildren();
+  svg.setAttribute("width", box.clientWidth);
+  for (const [from, to, late] of edges) {
+    const x = X(from.lane), y = ys[from.row], u = X(to.lane), v = ys[to.row], k = Math.min(26, (v - y) / 2), p = from.step, s = to.step, branch = (!late && s.branch) || p.branch || s.branch;
+    const d =
+      x === u ? `M${x} ${y}V${v}`
+      : late ? `M${x} ${y}V${v - k}C${x} ${v - k / 3} ${u} ${v - k * 0.7} ${u} ${v}`
+      : `M${x} ${y}C${x} ${y + k * 0.7} ${u} ${y + k / 3} ${u} ${y + k}V${v}`;
+    drawLine(ui, group(branch || lineOf(p, s) || ""), d, p, s, branch, laneWidth);
+  }
+  for (const [s, level] of loops) {
+    const from = at[s.repeat.from], to = at[s.id], x = X(count) + 2 + level * 11, y = ys[to.row], v = ys[from.row] + level * 7;
+    drawLoop(ui, svg, `M${X(to.lane) + 11} ${y}H${x - 8}Q${x} ${y} ${x} ${y - 8}V${v + 8}Q${x} ${v} ${x - 8} ${v}H${X(from.lane) + 15}`, X(from.lane) + 13, v, 90, s);
+  }
+  // The selected lines go on top, and then the dots.
+  svg.querySelectorAll("[aria-pressed=true]:not(.lp)").forEach(g => svg.append(g));
+  for (const { row: r, lane, step } of places) {
+    const lit = isLit(ui, step);
+    // A faded dot needs a solid circle behind it, to hide the line.
+    if (!lit) draws(svg, "circle", { cx: X(lane), cy: ys[r], r: 7, style: "fill:var(--bg)" });
+    drawDot(ui.steps, draws(svg, "g", lit ? {} : { class: "off" }), X(lane), ys[r], step, { "data-s": step.key, ...(step.branch && { "data-b": step.branch }) });
+  }
+  lineEvents(ui, box, svg);
+}
+// The line between two steps without a branch belongs to the first one's line if the work goes straight on from there.
+const lineOf = (p, s) => (p.goesOn ? p.line : s.line);
+const branchEnds = (steps, branch) => {
+  const own = steps.filter(s => s.branch === branch);
+  return [own[0], own.at(-1)];
+};
+const startsBranch = (steps, s) => !!s.branch && branchEnds(steps, s.branch)[0] === s;
+// Whether the list draws a line from p to s. It leaves out lines from the middle of one branch to another.
+const isDrawn = (steps, p, s) => p.branch === s.branch || !p.branch || !s.branch || startsBranch(steps, s) || branchEnds(steps, p.branch)[1] === p;
+
+// Gives each step a lane, so that lines never run through a dot. An edge is [from, to, whether it changes lanes late].
+function lanesOf(steps) {
+  const at = {}, edges = [], used = [], isFree = (lane, a, z, id) => !used.some(u => u.lane === lane && u.id !== id && u.a < z && u.z > a);
+  const rowOf = Object.fromEntries(steps.map((s, i) => [s.id, i])), after = s => steps.filter(x => x.needs.includes(s.id));
+  const result = () => ({ at, edges, count: 1 + Math.max(0, ...Object.values(at).map(p => p.lane)) });
+  if (!steps.branches.length) {
+    // A step continues the lane of a step it waits for if nothing is in between. Otherwise it opens the first free one.
+    steps.forEach((step, r) => {
+      const before = step.needs.map(i => at[i]).filter(Boolean).sort((a, b) => a.lane - b.lane), last = Math.max(r, ...after(step).map(x => rowOf[x.id]));
+      let lane = before.find(p => isFree(p.lane, p.row, r + 0.5, p.step.id))?.lane;
+      if (lane == null) for (lane = 0; !isFree(lane, Math.min(r - 0.5, ...before.map(p => p.row)), last + 0.1); ) lane++;
+      at[step.id] = { row: r, lane, step };
+      for (const p of before) {
+        // Each line runs down its parent's lane if that is clear, and otherwise down the child's.
+        const late = p.lane === lane || isFree(p.lane, p.row, r, p.step.id);
+        edges.push([p, at[step.id], late]);
+        if (!late) used.push({ lane, a: p.row, z: r, id: step.id });
+      }
+      used.push({ lane, a: r - 0.5, z: Math.max(r + 0.4, last - 0.1), id: step.id });
+    });
+    return result();
+  }
+  // With branches, each one keeps its lane. Steps outside them use the first lane, or more when their lines run side by side.
+  const laneFor = {}, groupOf = s => s.branch || s.line;
+  for (const g of new Set([...steps.filter(s => !s.branch).map(groupOf), ...steps.branches])) {
+    const named = isBranch(g), rows = steps.filter(s => groupOf(s) === g).flatMap(s => [
+      rowOf[s.id],
+      ...(named ? s.needs.filter(i => i in rowOf && isDrawn(steps, steps.byName[i], s)).map(i => rowOf[i]) : []),
+      ...after(s).filter(x => isDrawn(steps, s, x) && (named || !startsBranch(steps, x))).map(x => rowOf[x.id]),
+    ]);
+    const a = Math.min(...rows), z = Math.max(...rows);
+    let lane = named ? 1 : 0;
+    while (!isFree(lane, a, z)) lane++;
+    used.push({ lane, a, z, id: g });
+    laneFor[g] = lane;
+  }
+  steps.forEach((step, r) => {
+    at[step.id] = { row: r, lane: laneFor[groupOf(step)], step };
+    // A line leaves its parent at once when a branch starts, and joins at the end when a branch finishes.
+    for (const i of step.needs) if (at[i] && isDrawn(steps, at[i].step, step)) edges.push([at[i], at[step.id], !startsBranch(steps, step)]);
+  });
+  return result();
+}
+
+// ---- Timeline: a bar for each step, across time
+
+function timelineView(ui, now) {
+  const { steps, section } = ui, chart = el("div", "gantt"), first = Math.min(...steps.map(s => s.start || now)), last = Math.max(now + 1, ...steps.map(s => s.end));
+  // The past and the future each have their own scale, so that a long past doesn't squeeze what's left. X gives 0 to 1.
+  const nowAt = first < now ? clamp((now - first) / (last - first), 0.15, 0.7) : 0.02;
+  const X = t => (t <= now ? Math.max(0, (t - first) / (now - first || 1)) * nowAt : nowAt + ((t - now) / (last - now)) * (1 - nowAt));
+  const loops = steps.filter(s => s.repeat).sort((a, b) => b.loop.length - a.loop.length), firstOf = s => steps.byName[s.repeat.from] || s;
+  const track = cls => {
+    const t = el("div", "gt" + cls), line = el("i", "nowl");
+    line.style.left = 100 * nowAt + "%";
+    t.append(line);
+    return t;
+  };
+  // Puts a bar on a track. fit() writes the first of its titles that has room.
+  const place = (bar, track, titles, branch, from, to, top) => {
+    bar.titles = titles;
+    bar.style.cssText = `left:${100 * from}%;top:${top}px;` + (to == null ? "" : `width:calc(${100 * (to - from)}% - 3px)`);
+    bar.style.setProperty("--c", steps.color(branch));
+    track.append(bar);
+  };
+  const addSteps = (row, some) => {
+    const ends = [];
+    for (const s of some) {
+      const from = Math.min(0.985, X(s.start)), to = s.options ? from + 0.03 : Math.max(from + 0.012, X(s.moreRounds ? s.roundEnd : s.end)), room = s.options ? from - 0.03 : from;
+      // Bars that overlap go on another level.
+      let level = ends.findIndex(end => end <= room + 0.002);
+      if (level < 0) level = ends.length;
+      ends[level] = to;
+      const bar = timelineBar(ui, s, !row.classList.contains("off"));
+      place(bar, row, barTitles(s, !steps.branches.length), s.branch, from, s.options ? null : to, 7 + level * 38);
+      if (s.status === "running" && !needsYou(s)) fillBar(bar, s, t => clamp((100 * (X(t) - from)) / (to - from), 0, 100), now);
+    }
+    row.style.minHeight = ends.length * 38 + 8 + "px";
+  };
+  // A loop's row shows the rounds so far, this round, and the rounds that might still come.
+  const addLoop = s => {
+    const key = "loop:" + s.id, lit = s.loop.every(p => isLit(ui, p)), can = s.groups.includes(key), r = s.repeat, n = r.round || 1, from = firstOf(s), done = s.status === "done";
+    if (ui.only && !lit) return;
+    const off = lit ? "" : " off", text = "↻ " + (done ? "Repeated" : roundOf(r) ? capital(roundOf(r)) : "Repeats"), row = track(off), cls = "lb solo rounds" + off;
+    row.style.minHeight = "38px";
+    chart.append(can ? button(`l-${ui.id}-${key}`, cls, text, selects(ui, key)) : el("div", cls, text), row);
+    const add = (kind, start, end, title, says) => {
+      if (end - start < 0.004) return;
+      const c = `gb round ${kind}`, bar = can ? button(`t-${ui.id}-${key}-${kind}`, c, "", selects(ui, key), { "aria-label": says, "aria-pressed": isOn(ui, key) }) : el("div", c);
+      bar.dataset.says = says;
+      place(bar, row, [title], s.branch, start, end, 7);
+    };
+    // Earlier rounds began when the steps before the loop finished. We only know when the first step started in this round.
+    const repeated = loops.some(x => firstOf(x) === from && x.repeat.round > 1);
+    const start = X(repeated ? Math.max(first, ...from.needs.map(i => steps.byName[i].end)) : from.start), thisRound = n > 1 ? X(from.start) : start, end = X(done || !s.moreRounds ? s.end : s.roundEnd);
+    if (done) return add("done", start, end, plural(n, "round"), `Done after ${plural(n, "round")}`);
+    const earlier = n === 2 ? "Round 1" : `Rounds 1–${n - 1}`, current = r.round ? `Round ${n}` : "This round", until = r.until ? ` until ${r.until}` : " if needed";
+    if (n > 1) add("done", start, thisRound, earlier, earlier + ": done");
+    add("running", thisRound, end, current, current + (s.loop.some(p => p.status === "running") ? ": running now" : ": not started yet"));
+    if (s.moreRounds) add("again", end, X(s.end), r.max ? `up to ${s.moreRounds} more` : "maybe more", (r.max ? `Up to ${plural(s.moreRounds, "more round")}` : "Maybe more rounds") + "," + until);
+  };
+  const addRow = (id, cls, some, key, ...text) => {
+    const lit = some.filter(s => isLit(ui, s)), off = lit.length ? "" : " off";
+    if (ui.only && !lit.length) return;
+    const name = button(id, cls + off, null, selects(ui, key)), row = track(off);
+    name.append(...text);
+    chart.append(name, row);
+    addSteps(row, ui.only ? lit : some);
+    return name;
+  };
+  if (steps.branches.length)
+    // One row per branch, and one for the steps outside them.
+    for (const b of ["", ...steps.branches]) {
+      const some = steps.filter(s => s.branch === b), swatch = el("span", "swatch");
+      if (!some.length) continue;
+      swatch.style.setProperty("--c", steps.color(b));
+      addRow(`l-${ui.id}-${b}`, "lb", some, b || "shared:", swatch, b || "Shared steps");
+      loops.filter(s => s.branch === b).forEach(addLoop);
+    }
+  else
+    // One row per step, indented under the loops it's in.
+    for (const s of steps) {
+      loops.filter(x => firstOf(x) === s).forEach(addLoop);
+      const depth = loops.filter(x => x.loop.length > 1 && x.loop.includes(s)).length, name = addRow("l-" + s.key, "lb solo", [s], "step:" + s.id, s.name);
+      if (name && depth) name.style.paddingLeft = 14 * depth + "px";
+    }
+  chart.append(el("div"), dayAxis(now, last, nowAt, X));
+  section.append(chart);
+  chart.onpointermove = e => {
+    chart.querySelector(".tip")?.remove();
+    const says = e.target.closest(".gb")?.dataset.says;
+    if (!says || e.pointerType === "touch") return;
+    const r = chart.getBoundingClientRect(), tip = el("div", "tip", says);
+    chart.append(tip);
+    tip.style.left = clamp(e.clientX - r.left, 0, r.width - tip.offsetWidth - 14) + "px";
+    tip.style.top = e.clientY - r.top - 26 + "px";
+  };
+  chart.onpointerleave = () => chart.querySelector(".tip")?.remove();
+  chart.resized = () => fitTitles(chart);
+  chart.resized();
+  resizes.observe(chart);
+}
+function timelineBar(ui, s, rowLit) {
+  const key = "step:" + s.id, hot = needsYou(s) || s.status === "stuck";
+  const cls = ["gb", s.status, hot && "hot", s.maybe && "maybe", s.options && "dec", isOn(ui, key) && "sel", rowLit && !isLit(ui, s) && "off"].filter(Boolean).join(" ");
+  const bar = button("t-" + s.key, cls, "", selects(ui, key), { "aria-label": label(s) });
+  peekAt(ui, bar, s);
+  return bar;
+}
+// What a bar can say, longest first. When each step has its own row, the row already has the name.
+function barTitles(s, alone) {
+  const percent = s.status === "running" && s.counted && Math.round(100 * s.part) + "%";
+  if (alone) return needsYou(s) ? [need(s)] : s.status === "done" ? [] : percent ? [`${percent} · ${left(s)}`, percent] : [left(s)];
+  return needsYou(s) ? [`${s.name}: ${need(s)}`, s.name] : percent ? [`${percent} · ${s.name}`, s.name, percent] : [s.name];
+}
+// A running bar is filled up to now, with stripes from where the step should have finished.
+function fillBar(bar, s, X, now) {
+  const mix = n => `color-mix(in srgb,var(--c) ${n}%,var(--bg))`, fill = `linear-gradient(${mix(32)} 0 0) 0 0/${s.late ? 100 : X(now)}% 100% no-repeat ${mix(9)}`;
+  const stripes = `repeating-linear-gradient(115deg,transparent 0 4px,${mix(70)} 4px 7px) 100% 0/${100 - X(s.start + s.high * HOUR)}% 100% no-repeat`;
+  bar.style.background = (s.late ? stripes + "," : "") + fill;
+}
+function dayAxis(now, last, nowAt, X) {
+  const axis = el("div", "ax"), short = last - now < 7 * 24 * HOUR, mark = (text, at, cls) => {
+    const m = el("span", cls, text);
+    m.style.left = 100 * at + "%";
+    axis.append(m);
+  };
+  mark("Now", nowAt, "now");
+  const d = new Date(now);
+  for (let i = 0, before = nowAt; i < 60; i++) {
+    d.setDate(d.getDate() + 1);
+    d.setHours(0, 0, 0, 0);
+    const at = X(+d);
+    if (+d >= last || at > 0.96) break;
+    if (at - before < 0.12) continue;
+    mark(d.toLocaleDateString(undefined, short ? { weekday: "short" } : { month: "short", day: "numeric" }), at);
+    before = at;
+  }
+  return axis;
+}
+// A bar's title goes inside it if the whole title fits, otherwise beside it if there's room, and otherwise it only shows when you point at the bar.
+// Titles are never cut off, and never cover a bar, another title or the Now line. Done steps and rounds only get a title inside.
+function fitTitles(chart) {
+  chart.querySelectorAll(".gx").forEach(x => x.remove());
+  for (const track of chart.querySelectorAll(".gt")) {
+    const width = track.clientWidth, now = track.querySelector(".nowl").offsetLeft, rank = b => (b.matches(".hot") ? 0 : b.matches(".running") ? 1 : 2);
+    const bars = [...track.querySelectorAll(".gb")].sort((a, b) => rank(a) - rank(b)), taken = bars.map(b => ({ a: b.offsetLeft, z: b.offsetLeft + b.offsetWidth, top: b.offsetTop, bar: b }));
+    for (const bar of bars) {
+      const hot = bar.matches(".hot"), decision = bar.matches(".dec"), round = bar.matches(".round"), { offsetLeft: a, offsetWidth: w, offsetTop: top } = bar, beside = el("span", "gx" + (hot ? " hot" : "") + (bar.matches(".off") ? " off" : ""));
+      const measure = (text, bold) => {
+        beside.textContent = text;
+        beside.style.fontWeight = bold ? 600 : "";
+        beside.style.fontSize = round ? "13px" : "";
+        return beside.offsetWidth;
+      };
+      const isFree = (from, to) => from >= 0 && to <= width && !(from < now + 3 && to > now - 3) && !taken.some(t => t.bar !== bar && Math.abs(t.top - top) < 30 && t.a < to + 3 && t.z > from - 3);
+      const put = text => {
+        if (!decision && measure(text, hot || bar.matches(".running")) + 18 <= w) {
+          bar.textContent = text;
+          bar.classList.remove("tiny");
+          return true;
+        }
+        if (round || bar.matches(".done")) return false;
+        const long = measure(text, hot), from = [a + w + 5, a - long - (decision ? 14 : 5)].find(x => isFree(x, x + long));
+        if (from == null) return false;
+        beside.style.left = from + "px";
+        beside.style.top = (decision ? top - 6 : top) + "px";
+        beside.dataset.bar = bar.id;
+        taken.push({ a: from, z: from + long, top });
+        return true;
+      };
+      track.append(beside);
+      bar.textContent = "";
+      bar.classList.add("tiny");
+      bar.titles.some(put);
+      if (!beside.dataset.bar) beside.remove();
+    }
+  }
+}
+
+// ---- Flow: a chart that reads from left to right, which you can drag and zoom
+
+const EDGE = 58, LEVEL = 80, NOTE = 200, NOTE_GAP = 18, STEP = 108;
+function flowView(ui) {
+  const box = el("div", "map"), steps = ui.only ? onlySelected(ui) : ui.steps, chart = { ui, box, steps, ...flowLayout(steps, columnsOf(ui)) };
+  ui.section.append(box);
+  chart.svg = draws(box, "svg", { width: "100%", height: chart.height });
+  // The inner svg cuts off what's outside the view. The group inside it moves and zooms.
+  chart.group = draws(draws(chart.svg, "svg", { width: "100%", height: chart.height }), "g", {});
+  // Full details need room. If they don't fit side by side, the page lists them below the chart.
+  const picked = ui.selected ? steps.filter(s => isLit(ui, s)) : [];
+  chart.picked = picked.length * (NOTE + NOTE_GAP) <= box.clientWidth + NOTE_GAP ? picked : [];
+  drawFlow(chart);
+  moveAndZoom(chart, picked);
+  return !!chart.picked.length;
+}
+// A step's column is the longest chain of steps before it. With only the selected steps, empty columns close up.
+function columnsOf(ui) {
+  const column = {};
+  for (const s of ui.steps) column[s.id] = 1 + Math.max(-1, ...s.needs.map(i => column[i]));
+  if (!ui.only) return column;
+  const used = [...new Set(ui.steps.filter(s => isLit(ui, s)).map(s => column[s.id]))].sort((a, b) => a - b);
+  for (const id in column) column[id] = used.indexOf(column[id]);
+  return column;
+}
+function onlySelected(ui) {
+  const some = ui.steps.filter(s => isLit(ui, s)), names = new Set(some.map(s => s.id));
+  return part(ui.steps, some.map(s => ({ ...s, needs: s.needs.filter(i => names.has(i)) })));
+}
+// Where everything goes, before zooming.
+function flowLayout(steps, column) {
+  const lanes = steps.branches.length ? null : lanesOf(steps).at, rowOf = s => (lanes ? lanes[s.id].lane : s.branch), rows = [];
+  if (lanes) rows.push(...new Set(steps.map(rowOf).sort((a, b) => a - b)));
+  else {
+    // A branch that starts from another one sits next to it, and the steps outside the branches run through the middle.
+    for (const b of steps.branches) {
+      const parent = branchEnds(steps, b)[0].needs.map(i => steps.byName[i].branch).find(p => p && rows.includes(p));
+      rows.splice(parent ? rows.indexOf(parent) + 1 : rows.length, 0, b);
+    }
+    if (steps.some(s => !s.branch)) rows.splice(Math.floor(rows.length / 2), 0, "");
+  }
+  // Steps of one row that share a column go on different levels.
+  const level = {}, count = {};
+  for (const s of steps) {
+    const cell = rowOf(s) + "|" + column[s.id];
+    count[cell] = (count[cell] ?? -1) + 1;
+    level[s.id] = count[cell];
+  }
+  // Lines without a name that run side by side each keep one level.
+  const placed = [];
+  if (!lanes)
+    for (const line of new Set(steps.map(s => s.line).filter(Boolean))) {
+      const own = steps.filter(s => s.line === line), columns = own.map(s => column[s.id]), a = Math.min(...columns), z = Math.max(...columns);
+      let l = 0;
+      while (placed.some(p => p.l === l && p.a <= z && p.z >= a)) l++;
+      placed.push({ l, a, z });
+      own.forEach(s => (level[s.id] = l));
+    }
+  const loops = loopLevels(steps.filter(s => s.repeat && s.repeat.from !== s.id && steps.byName[s.repeat.from]), id => column[id]), top = new Map();
+  let height = 26;
+  for (const r of rows) {
+    const own = steps.filter(s => rowOf(s) === r);
+    // Leave room above the row for its loops.
+    height += Math.max(0, ...own.filter(s => s.repeat).map(s => 46 + 46 * (loops.get(s) || 0)));
+    top.set(r, height);
+    height += LEVEL * (1 + Math.max(...own.map(s => level[s.id])));
+  }
+  return { column, loops, height, columns: Math.max(...steps.map(s => column[s.id])), Y: s => top.get(rowOf(s)) + LEVEL * level[s.id] };
+}
+function drawFlow(chart) {
+  const { ui, box, steps, group: svg, column, Y } = chart, step = Math.max(STEP, (box.clientWidth - 2 * EDGE) / Math.max(1, chart.columns)), X = s => EDGE + column[s.id] * step;
+  Object.assign(chart, { X, step, width: chart.columns * step + 2 * EDGE, textEnd: {} });
+  hidePeek(ui);
+  svg.replaceChildren();
+  drawFlowLines(chart);
+  for (const s of steps.filter(s => s.repeat)) {
+    const x = X(s), y = Y(s), text = "↻ " + (roundOf(s.repeat) || "repeats"), first = steps.byName[s.repeat.from], level = chart.loops.get(s);
+    let g, at;
+    if (level == null) {
+      g = drawLoop(ui, svg, `M${x + 8} ${y - 12}C${x + 34} ${y - 52} ${x - 34} ${y - 52} ${x - 9} ${y - 19}`, x - 7, y - 12, 20, s);
+      at = [x, y - 49];
+    } else {
+      // An outer loop goes over the inner ones, with square corners.
+      const u = X(first) - level * 9, v = Y(first), top = Math.min(y, v) - 26 - 46 * level;
+      const d = level ? `M${x} ${y - 13}V${top + 12}Q${x} ${top} ${x - 12} ${top}H${u + 12}Q${u} ${top} ${u} ${top + 12}V${v - 20}` : `M${x} ${y - 13}C${x} ${y - 52} ${u} ${v - 52} ${u} ${v - 20}`;
+      g = drawLoop(ui, svg, d, u, v - 12, 0, s);
+      at = [(x + u) / 2, level ? top - 7 : Math.min(y, v) - 49];
+    }
+    draws(g, "text", { x: at[0], y: at[1] }).textContent = text;
+  }
+  for (const s of steps) drawFlowStep(chart, s);
+  lineEvents(ui, box, svg);
+}
+function drawFlowLines({ ui, steps, group: svg, X, Y, step }) {
+  const group = lineGroups(ui, svg), near = ui.selected?.filter(key => isBranch(key) || /^(step|shared):/.test(key)) || [];
+  for (const s of steps)
+    for (const p of s.needs.map(i => steps.byName[i])) {
+      const x = X(p), y = Y(p), u = X(s), v = Y(s), k = Math.min(step * 0.55, (u - x) / 2), starts = startsBranch(steps, s), branch = starts ? s.branch : p.branch || s.branch;
+      const d =
+        y === v ? `M${x} ${y}H${u}`
+        : starts || !p.branch ? `M${x} ${y}C${x + k} ${y} ${x + step - k} ${v} ${x + step} ${v}H${u}`
+        : `M${x} ${y}H${u - step}C${u - step + k} ${y} ${u - k} ${v} ${u} ${v}`;
+      if (isDrawn(steps, p, s)) {
+        drawLine(ui, group(branch || lineOf(p, s) || ""), d, p, s, branch, 20);
+        continue;
+      }
+      // A step that waits for the middle of another branch gets a thin dashed line. It stays bright if it touches the selection.
+      const lit = !ui.selected || (isLit(ui, p) && isLit(ui, s)) || near.some(key => isIn(p, key) || isIn(s, key));
+      draws(svg, "path", { d, class: lit ? "" : "off", fill: "none", "stroke-width": 1.5, "stroke-dasharray": "4 4", style: "stroke:var(--dim)" });
+    }
+}
+function drawFlowStep(chart, s) {
+  const { ui, group: svg, X, Y, step, textEnd } = chart, x = X(s), y = Y(s), key = "step:" + s.id, lines = [""];
+  const g = draws(svg, "g", { class: isLit(ui, s) ? "st" : "st off", id: "m-" + s.key, tabindex: 0, role: "button", "aria-label": label(s) });
+  drawDot(ui.steps, g, x, y, s);
+  if (isOn(ui, key)) draws(g, "circle", { cx: x, cy: y, r: 15, fill: "none", "stroke-width": 2, style: "stroke:var(--ink)" });
+  // The name wraps to three lines at most.
+  for (const word of s.name.split(" ")) {
+    const longer = (lines.at(-1) + " " + word).trim();
+    if (lines.at(-1) && longer.length >= Math.min(step, 112) / 7.4) lines.push(word);
+    else lines[lines.length - 1] = longer;
+  }
+  lines.splice(3);
+  if (needsYou(s)) lines.push(need(s));
+  textEnd[s.key] = y + 20 + lines.length * 15;
+  draws(g, "rect", { x: x - 42, y: y + 12, width: 84, height: 6 + lines.length * 15, fill: "transparent" });
+  lines.forEach((text, i) => (draws(g, "text", { x, y: y + 27 + i * 15, class: s.status + (needsYou(s) ? " you" : "") }).textContent = text));
+  peekAt(ui, g, s, chart.picked.includes(s));
+  g.onclick = selects(ui, key);
+  g.onkeydown = e => {
+    if (!isEnter(e)) return;
+    e.preventDefault();
+    g.onclick(e);
+  };
+}
+// Each selected step drops a thin line to a note below the chart with its details. The notes sit side by side, each as close to its step as it fits, and stay in view when the chart moves.
+function drawNotes({ ui, box, svg, steps, picked, X, Y, step, textEnd, height }, { x: moveX, y: moveY, zoom }) {
+  box.querySelectorAll(".note, .stem").forEach(n => n.remove());
+  if (!picked.length) return;
+  const some = [...picked].sort((a, b) => X(a) - X(b) || Y(a) - Y(b)), n = some.length, all = box.clientWidth, w = Math.min(n > 1 ? 250 : 340, (all + NOTE_GAP) / n - NOTE_GAP), pitch = w + NOTE_GAP, lefts = [], top = height + 34;
+  some.forEach((s, i) => (lefts[i] = Math.max(X(s) * zoom + moveX - w / 2, i ? lefts[i - 1] + pitch : 0)));
+  for (let i = n - 1; i >= 0; i--) lefts[i] = Math.max(i * pitch, Math.min(lefts[i], i < n - 1 ? lefts[i + 1] - pitch : all - w));
+  let tallest = 0;
+  some.forEach((s, i) => {
+    const color = s.branch ? ui.steps.color(s.branch) : "var(--dim)", x = X(s) * zoom + moveX, y = textEnd[s.key] * zoom + moveY, bend = top - 30, end = lefts[i] + w / 2;
+    if (x >= 0 && x <= all && y >= 0 && y <= bend - 18) {
+      // Go around the steps below this one.
+      const blocked = steps.some(o => X(o) === X(s) && Y(o) > Y(s)), side = blocked ? x + (step / 2) * zoom : x;
+      draws(svg, "path", { class: "stem", style: `stroke:${color}`, d: `M${x} ${y}` + (blocked ? `C${x} ${y + 16} ${side} ${y} ${side} ${y + 18}` : "") + `V${bend}C${side} ${bend + 18} ${end} ${bend + 10} ${end} ${top}` });
+    }
+    const note = el("div", "note");
+    note.style.cssText = `left:${lefts[i]}px;top:${top}px;width:${w}px`;
+    note.style.setProperty("--c", color);
+    note.append(el("b", "", s.name), state(s), details(ui.steps.byName[s.id], ui));
+    box.append(note);
+    tallest = Math.max(tallest, note.offsetHeight);
+  });
+  svg.setAttribute("height", top);
+  svg.style.marginBottom = tallest + "px";
+}
+function moveAndZoom(chart, picked) {
+  const { ui, box, group, height, Y } = chart, { views } = ui, shown = ui.only ? String(ui.selected) : "";
+  // How far the chart is moved and zoomed lasts across redraws. Hiding the others has a view of its own.
+  const isNew = !views[shown], view = (views[shown] ??= { x: 0, y: 0, zoom: 1 });
+  const fitting = () => Math.min(1, box.clientWidth / chart.width);
+  let frame;
+  const place = () => {
+    // The chart can go 60 pixels past its edges.
+    const keep = (at, room, size) => clamp(at, Math.min(0, room - size) - 60, Math.max(0, room - size) + 60);
+    view.x = keep(view.x, box.clientWidth, chart.width * view.zoom);
+    view.y = keep(view.y, height, height * view.zoom);
+    group.setAttribute("transform", `translate(${view.x} ${view.y}) scale(${view.zoom})`);
+    box.classList.toggle("free", view.zoom > 1.01);
+    hidePeek(ui);
+    drawNotes(chart, view);
+  };
+  const placeSoon = () => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(place);
+  };
+  const zoomBy = (factor, x = box.clientWidth / 2, y = height / 2) => {
+    const zoom = clamp(view.zoom * factor, Math.min(0.5, fitting()), 2.5), change = zoom / view.zoom;
+    Object.assign(view, { zoom, x: x - (x - view.x) * change, y: y - (y - view.y) * change });
+    placeSoon();
+  };
+  const showAll = () => {
+    const zoom = fitting();
+    Object.assign(view, { zoom, x: (box.clientWidth - chart.width * zoom) / 2, y: (height - height * zoom) / 2 });
+    placeSoon();
+  };
+  // Moves the chart just enough to show these steps, and zooms out a little if that makes them fit.
+  const reveal = some => {
+    const xs = some.map(chart.X), ys = some.map(Y), a = Math.min(...xs) - 56, z = Math.max(...xs) + 56, wide = box.clientWidth;
+    if ((z - a) * view.zoom > wide) view.zoom = Math.min(view.zoom, Math.max(0.75, wide / (z - a)));
+    const shift = (at, from, to, room) => (from * view.zoom + at < 0 || (to - from) * view.zoom > room ? -from * view.zoom : Math.min(at, room - to * view.zoom));
+    view.x = shift(view.x, a, z, wide);
+    view.y = shift(view.y, Math.min(...ys) - 24, Math.max(...ys) + 66, height);
+  };
+  if (isNew) {
+    // Start with the whole chart if it's still easy to read, and otherwise at the first step that isn't done.
+    if (fitting() >= 0.85) view.zoom = fitting();
+    const next = chart.steps.find(s => s.status !== "done");
+    if (next) view.x = Math.min(0, 90 - chart.X(next) * view.zoom);
+    view.x = Math.max(view.x, Math.min(0, box.clientWidth - chart.width * view.zoom));
+    view.y = (height - height * view.zoom) / 2;
+  }
+  const selection = ui.selected && String([ui.only, ...ui.selected]);
+  if (selection && ui.revealed !== selection) reveal(picked);
+  ui.revealed = selection;
+  place();
+  Object.assign(box, { zoomBy, showAll });
+  box.resized = () => {
+    drawFlow(chart);
+    place();
+  };
+  resizes.observe(box);
+  group.addEventListener("focusin", e => {
+    const s = chart.steps.find(s => "m-" + s.key === e.target.id);
+    if (!s || !e.target.matches(":focus-visible")) return;
+    reveal([s]);
+    placeSoon();
+  });
+  gestures(box, zoomBy, (x, y) => {
+    view.x += x;
+    view.y += y;
+    placeSoon();
+  });
+}
+// Drag with the mouse, or with one finger sideways. Two fingers move and zoom. Scrolling up or down still scrolls the page.
+function gestures(box, zoomBy, moveBy) {
+  const down = new Map(), at = e => {
+    const r = box.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  };
+  const middle = () => {
+    const [p, q = p] = down.values();
+    return { x: (p[0] + q[0]) / 2, y: (p[1] + q[1]) / 2, apart: Math.hypot(p[0] - q[0], p[1] - q[1]) };
+  };
+  let from, moved;
+  box.onpointerdown = e => {
+    if (e.button || e.target.closest(".note")) return;
+    if (!down.size) moved = false;
+    down.set(e.pointerId, at(e));
+    from = middle();
+  };
+  box.onpointermove = e => {
+    if (!down.has(e.pointerId)) return;
+    down.set(e.pointerId, at(e));
+    const to = middle();
+    if (!moved) {
+      if (down.size < 2 && Math.hypot(to.x - from.x, to.y - from.y) < 5) return;
+      moved = true;
+      box.classList.add("drag");
+      for (const id of down.keys()) box.setPointerCapture(id);
+    }
+    moveBy(to.x - from.x, to.y - from.y);
+    if (from.apart && to.apart) zoomBy(to.apart / from.apart, to.x, to.y);
+    from = to;
+  };
+  box.onpointerup = box.onpointercancel = e => {
+    if (!down.delete(e.pointerId)) return;
+    if (down.size) return void (from = middle());
+    box.classList.remove("drag");
+    if (moved) ignoreClick();
+  };
+  box.onlostpointercapture = e => e.target === box && box.onpointercancel(e);
+  const wheel = (type, f) => box.addEventListener(type, f, { passive: false });
+  wheel("wheel", e => {
+    const [x, y] = e.shiftKey ? [e.deltaX || e.deltaY, 0] : [e.deltaX, e.deltaY];
+    if (e.ctrlKey || e.metaKey) zoomBy(Math.exp(-clamp(e.deltaY, -40, 40) / 100), ...at(e));
+    else if (Math.abs(x) > Math.abs(y)) moveBy(-x, 0);
+    else return;
+    e.preventDefault();
+  });
+  // Safari reports a trackpad pinch this way.
+  let scale = 1;
+  wheel("gesturestart", e => {
+    e.preventDefault();
+    scale = 1;
+  });
+  wheel("gesturechange", e => {
+    e.preventDefault();
+    if (!down.size) zoomBy(e.scale / scale, ...at(e));
+    scale = e.scale;
+  });
+}
+// Stops the click that the browser sends when a drag or a touch and hold ends.
+function ignoreClick() {
+  const stop = e => {
+    e.stopPropagation();
+    e.preventDefault();
+  };
+  addEventListener("click", stop, { capture: true, once: true });
+  setTimeout(() => removeEventListener("click", stop, true), 50);
+}
+
+// ---- The whole page
+
+let plans = null;
+function draw() {
+  if (!plans) return;
+  const now = Date.now(), main = byId("main"), focused = document.activeElement?.id;
+  main.replaceChildren();
+  resizes.disconnect();
+  const all = plans.map(plan => ({ plan, steps: derive(plan, now) })).filter(p => p.steps.length);
+  if (!all.length) main.append(el("p", "big", "Nothing planned"));
+  // Finished plans go last.
+  all.sort((a, b) => allDone(a.steps) - allDone(b.steps) || String(a.plan.title).localeCompare(b.plan.title));
+  for (const { plan, steps } of all) {
+    const ui = (uis[plan.id] ??= { id: plan.id, view: "steps", views: {} });
+    Object.assign(ui, { plan, steps, section: el("section") });
+    // An update can remove what was selected.
+    ui.selected = ui.selected?.filter(key => steps.some(s => isIn(s, key))) || null;
+    if (!ui.selected?.length) Object.assign(ui, { selected: null, only: false });
+    main.append(ui.section);
+    drawPlan(ui, now);
+  }
+  drawFooter(all.flatMap(p => p.steps), now);
+  if (focused) byId(focused)?.focus();
+}
+function drawPlan(ui, now) {
+  const { plan, steps, section } = ui, many = steps.length > 1;
+  if (allDone(steps) && !open.has(ui.id)) {
+    const b = button("s-" + ui.id, "row done", null, () => {
+      open.add(ui.id);
+      draw();
+    });
+    b.append(el("span", "name", plan.title), el("span"), el("span", "time", "Done"));
+    return section.append(b);
+  }
+  if (!many) ui.view = "steps";
+  drawSummary(ui, now);
+  if (many) {
+    section.append(toolbar(ui));
+    const heading = ui.selected ? selectionHeading(ui) : hint(ui);
+    if (heading) section.append(heading);
+  }
+  if (ui.view === "steps") return stepsView(ui);
+  const hasNotes = ui.view === "flow" ? flowView(ui) : timelineView(ui, now);
+  if (hasNotes) section.append(purposes(ui, ui.selected, true));
+  if (steps.some(needsYou)) {
+    const key = el("p", "key");
+    key.append(el("b", "", "?"), "Input or approval needed");
+    section.append(key);
+  }
+  if (ui.selected && !hasNotes) selectedBelow(ui);
+}
+function drawSummary(ui, now) {
+  const { plan, steps, section } = ui, count = test => steps.filter(test).length, questions = steps.filter(asks);
+  section.append(el("h1", "", plan.title));
+  if (plan.goal || plan.details) {
+    const goal = el("p", "goal", plan.goal), key = ui.id + "?details", isOpen = open.has(key);
+    section.append(goal);
+    if (plan.details) goal.append(" ", button("b-" + key, "link", isOpen ? "Less" : "More", () => (flip(open, key), draw()), { "aria-expanded": isOpen }));
+    if (isOpen) paragraphs(plan.details).forEach(text => section.append(el("p", "goal", text)));
+  }
+  section.append(el("p", "big", headline(steps, plan, now)));
+  const line = (name, ...parts) => {
+    const p = el("p", "sum");
+    p.append(el("b", "", name + ": "), ...parts.flatMap((x, i) => (i ? [", ", x] : [x])));
+    section.append(p);
+    return p;
+  };
+  const started = Math.min(...steps.filter(s => s.started).map(s => time(s.started))), hours = list(plan.hours).map(number), times = [];
+  if (started < now) times.push(now - started < HOUR ? "started less than an hour ago" : plural(Math.round((now - started) / HOUR), "hour") + " so far");
+  if (hours.length) times.push("first estimate " + range(hours[0], Math.max(...hours)));
+  if (times.length && !allDone(steps)) line("Time", ...times);
+  const parts = [["running", "running"], ["done", "done"], ["planned", "to go"]].map(([status, word]) => [count(s => s.status === status), word]).filter(x => x[0]).map(x => x.join(" "));
+  // With one step there's nothing to select.
+  const filter = (key, text) => (steps.length > 1 ? button("b-" + ui.id + key, "link warn", text, selects(ui, key), { "aria-pressed": isOn(ui, key) }) : el("span", "warn", text));
+  const stuck = count(s => s.status === "stuck" && !s.question), approvals = count(s => isIn(s, "you:approval"));
+  if (questions.length) parts.push(filter("you:input", plural(questions.length, "input") + " needed"));
+  if (stuck) parts.push(el("span", "warn", stuck + " stuck"));
+  if (approvals) parts.push(filter("you:approval", plural(approvals, "approval") + " needed"));
+  const sum = line("Steps", ...parts);
+  sum.classList.add("last");
+  if (steps.length < 2) sum.append(" · ", ...openAndClose(ui));
+  if (!questions.length) return;
+  const box = el("div", "ask");
+  box.append(el("b", "", "Input needed"), ...questions.map(s => el("div", "", `${s.name}: ${s.question}`)));
+  section.append(box);
+}
+function openAndClose({ id, steps }) {
+  const opened = steps.filter(s => open.has(s.key)).length, all = (text, change) => button("b-" + id + text, "link", text, () => (steps.forEach(s => change(s.key)), draw()));
+  return [opened < steps.length && all("Expand all", key => open.add(key)), opened && all("Collapse all", key => open.delete(key))].filter(Boolean);
+}
+function toolbar(ui) {
+  const tools = el("div", "tools"), views = el("div", "views"), waiting = ui.steps.filter(needsYou).length;
+  for (const [view, name] of [["steps", "Steps"], ["timeline", "Timeline"], ["flow", "Flow"]]) views.append(button("b-" + ui.id + view, "", name, () => ((ui.view = view), draw()), { "aria-pressed": ui.view === view }));
+  tools.append(views);
+  if (waiting) tools.append(button("b-" + ui.id + "you:", "needs", `Action needed (${waiting})`, selects(ui, "you:"), { "aria-pressed": isOn(ui, "you:") }));
+  if (ui.view === "steps") tools.append(...openAndClose(ui));
+  if (ui.view === "flow") {
+    const zoom = el("div", "zoom"), chart = () => ui.section.querySelector(".map");
+    zoom.append(
+      button("b-" + ui.id + "out", "", "−", () => chart().zoomBy(1 / 1.3), { "aria-label": "Zoom out" }),
+      button("b-" + ui.id + "in", "", "+", () => chart().zoomBy(1.3), { "aria-label": "Zoom in" }),
+      button("b-" + ui.id + "fit", "", "Fit", () => chart().showAll(), { "aria-label": "Fit the whole chart" }),
+    );
+    tools.append(zoom);
+  }
+  return tools;
+}
+function hint({ steps, view }) {
+  const has = kind => steps.some(s => s.groups.some(key => key.startsWith(kind))), inList = view === "steps";
+  const kinds = [!inList && "step", (steps.branches.length || (view !== "timeline" && has("line:"))) && "line", has("loop:") && "loop"].filter(Boolean);
+  if (!kinds.length) return steps.some(needsYou) && el("div", "pickh");
+  const more = matchMedia("(pointer: coarse)").matches ? "Touch and hold" : "Shift-click";
+  return el("div", "pickh", `Select a ${joined(kinds, "or")}. ${more} to select several${inList ? ", or single steps" : ""}.`);
+}
+function selectionHeading(ui) {
+  const { steps, selected } = ui, some = steps.filter(s => isLit(ui, s)), key = selected.length === 1 ? selected[0] : "", heading = el("div", "pickd"), title = el("b"), says = el("span", "state");
+  title.title = shortList(selected.map(k => nameOf(steps, k)));
+  if (isBranch(key)) {
+    const swatch = el("span", "swatch");
+    swatch.style.setProperty("--c", steps.color(key));
+    title.append(swatch);
+  }
+  title.append(title.title);
+  let parts;
+  if (key.startsWith("step:")) parts = [left(some[0])];
+  else if (key === "you:") {
+    const inputs = some.filter(asks).length, approvals = some.length - inputs;
+    parts = [[inputs && plural(inputs, "input"), approvals && plural(approvals, "approval")].filter(Boolean).join(", ")];
+  } else if (key.startsWith("you:")) parts = [plural(some.length, "step")];
+  else {
+    const done = some.filter(s => s.status === "done").length;
+    parts = [`${done} of ${some.length} done`, done < some.length && "· likely done " + day(Math.max(...some.map(s => s.end))), isBranch(key) && some[0].maybe && `· only if we choose ${some[0].if}`].filter(Boolean);
+  }
+  says.append(...parts.map(x => el("span", "", x)));
+  const only = button("b-" + ui.id + "only", "link", ui.only ? "Show others" : "Hide others", () => ((ui.only = !ui.only), draw()));
+  heading.append(title, says, only, button("b-" + ui.id + "all", "link", "Show all", () => clear(ui)));
+  return heading;
+}
+function drawFooter(steps, now) {
+  const last = Math.max(...plans.map(p => time(p.updated))), minutes = Math.round((now - last) / 6e4), running = steps.filter(s => s.status === "running");
+  const ago = minutes < 1 ? "just now" : minutes < 60 ? minutes + " min ago" : minutes < 2880 ? Math.round(minutes / 60) + " h ago" : Math.round(minutes / 1440) + " days ago";
+  byId("foot").replaceChildren(el("span", minutes >= 180 && running.length ? "warn" : "", last > 0 ? "Updated " + ago : ""), running.some(s => !s.counted) ? ". Striped bar: expected progress, from the clock." : "");
+}
+
+// ---- Loading the plans
+
+(async () => {
+  const fail = text => plans || byId("main").replaceChildren(el("p", "", text));
+  const slow = setTimeout(() => fail("Still can't reach the saved status. Reload to try again."), 1e4);
+  // A plan can be saved as is, or inside {"short-name": plan} like the template.
+  const unwrap = p => (p.steps?.length ? [p] : Object.entries(p).filter(([, x]) => x?.steps?.length).map(([name, x]) => ({ ...x, id: p.id + "-" + name })));
+  const show = saved => {
+    clearTimeout(slow);
+    plans = saved.flatMap(unwrap);
+    draw();
+  };
+  const db = await window.claude?.use?.("db");
+  if (db) return db.collection("plans").onSnapshot(q => show(q.docs.map(d => ({ ...d.data(), id: d.id }))), () => fail("Couldn't load the status. Reload to try again."));
+  // Outside Claude: read plans.json next to this page, as {"short-name": plan}.
+  const load = async () => {
+    try {
+      const r = await fetch("plans.json", { cache: "no-store" });
+      if (!r.ok) throw 0;
+      show(Object.entries(await r.json()).map(([id, p]) => ({ ...p, id })));
+    } catch {
+      clearTimeout(slow);
+      fail(window.claude ? "Sign in to Claude to see the live status." : "Couldn't load plans.json. It should be next to this page, on a web server.");
+    }
+  };
+  load();
+  setInterval(load, 15e3);
+})();
+setInterval(draw, 3e4);
+document.fonts?.ready.then(draw);
+
+// ---- Clicks and keys for the whole page
+
+// Clicking blank space in or near a view clears its selection, and so does Escape. main needs its own handler for this to work on iPhones.
+const main = byId("main"), NEAR = 80, SELECTABLE = "[data-b], [data-s], .st, .gb, .lb, .row, .needs";
+main.onclick = () => {};
+addEventListener("click", e => {
+  if (e.target.closest("button, a, .more, .tools, .pickd, .below, .about, .ask, .st, .note, [data-b], [data-s], header") || !getSelection().isCollapsed) return;
+  for (const ui of Object.values(uis)) {
+    const r = ui.section.querySelector(".steps, .gantt, .map")?.getBoundingClientRect();
+    if (ui.selected && r && e.clientX > r.left - NEAR && e.clientX < r.right + NEAR && e.clientY > r.top - NEAR && e.clientY < r.bottom + NEAR) clear(ui);
+  }
+});
+addEventListener("keydown", e => {
+  if (e.key === "Escape") Object.values(uis).filter(ui => ui.selected).forEach(clear);
+});
+// Touch and hold does what shift-click does.
+main.addEventListener("pointerdown", e => {
+  if (e.pointerType !== "touch" || !e.isPrimary || !e.target.closest(SELECTABLE)) return;
+  const ends = ["pointermove", "pointerup", "pointercancel"];
+  const stop = x => {
+    if (x?.type === "pointermove" && x.isPrimary && Math.hypot(x.clientX - e.clientX, x.clientY - e.clientY) < 9) return;
+    clearTimeout(timer);
+    ends.forEach(type => removeEventListener(type, stop));
+  };
+  const timer = setTimeout(() => {
+    stop();
+    if (!e.target.isConnected) return;
+    e.target.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
+    addEventListener("pointerup", ignoreClick, { once: true });
+  }, 450);
+  ends.forEach(type => addEventListener(type, stop));
+});
+main.addEventListener("contextmenu", e => {
+  if (e.pointerType === "touch" && e.target.closest(SELECTABLE)) e.preventDefault();
+});
+main.addEventListener("mousedown", e => {
+  if (e.shiftKey && e.target.closest(SELECTABLE)) e.preventDefault();
+});
 </script></body></html>
