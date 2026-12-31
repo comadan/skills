@@ -23,7 +23,7 @@ h1{font-size:clamp(24px,4vw,30px);line-height:1.15;font-weight:600;letter-spacin
 .bar{height:14px;border-radius:7px;background:var(--track);overflow:hidden}.bar i{display:block;height:100%;border-radius:7px;background:var(--hot)}
 .bar i.guess{background:repeating-linear-gradient(115deg,var(--hot) 0 5px,var(--hot2) 5px 9px)}
 .cnt{font-size:14px;color:var(--dim);font-variant-numeric:tabular-nums}
-.more{padding:0 8px 14px;font-size:15px;color:var(--dim);max-width:62ch}.more p{margin:0 0 6px}.more ul{margin:0 0 6px;padding:0;list-style:none}.more a{color:inherit}
+.more{padding:0 8px 14px;font-size:15px;color:var(--dim);max-width:62ch}.more p{margin:0 0 10px}.more ul{margin:0 0 6px;padding:0;list-style:none}.more a{color:inherit}
 footer{margin-top:26px;font-size:14px;color:var(--dim)}
 @media(max-width:600px){.row{grid-template-columns:minmax(0,1fr) auto;padding-block:9px}.mid{grid-column:1/-1;order:3}.time{align-self:start}}
 </style></head><body>
@@ -33,6 +33,7 @@ footer{margin-top:26px;font-size:14px;color:var(--dim)}
 const $=i=>document.getElementById(i),H=36e5,open=new Set();
 let plans=null;
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const paras=t=>String(t||"").split(/\n\s*\n/).filter(x=>x.trim());
 const ms=t=>Date.parse(t)||0,num=x=>Number(x)||0;
 const half=x=>{const r=x<10?Math.round(x*2)/2:Math.round(x);return Math.floor(r)+(r%1?"½":"")||"0"};
 const span=(a,b)=>{if(b<1)return a*60<5?`under ${Math.max(5,Math.ceil(b*12)*5)} min`:`${Math.round(a*12)*5}–${Math.ceil(b*12)*5} min`;
@@ -91,7 +92,7 @@ function row(s,box,again){
   else if(s.status!=="done"&&!s.question)mid.append(s.agreed?el("span","ok","✓ Agreed"):el("span","ok warn","Not agreed yet"));
   b.append(mid,el("span","time",s.status==="done"?"Done":s.late?"Overdue":s.status==="running"?span(s.a,s.b)+" left":span(s.a,s.b)));box.append(b);
   if(open.has(s.key)){const d=el("div","more");
-    if(s.details)d.append(el("p","",s.details));
+    paras(s.details).forEach(x=>d.append(el("p","",x)));
     d.append(el("p","",(s.agreed?"Agreed.":"Not agreed yet.")+(s.status!=="done"&&s.high?` Estimated at ${span(s.low,s.high)} in total.`:"")));
     box.append(d)}}
 function draw(){
@@ -104,7 +105,7 @@ function draw(){
     const sec=el("section"),n=k=>L.filter(s=>s.status===k).length,sum=el("p","sum"),no=L.filter(s=>!s.agreed&&s.status!=="done").length;
     sec.append(el("h1","",p.title));const why=p.id+"?why";
     if(p.goal||p.details){const g=el("p","goal",p.goal);if(p.details){const m=el("button","link",open.has(why)?"Less":"More");m.id="b-"+why;m.type="button";m.setAttribute("aria-expanded",open.has(why));m.onclick=()=>{open.has(why)?open.delete(why):open.add(why);draw()};g.append(p.goal?" ":"",m)}sec.append(g);
-      if(p.details&&open.has(why))String(p.details).split(/\n\s*\n/).forEach(x=>sec.append(el("p","goal",x)))}
+      if(p.details&&open.has(why))paras(p.details).forEach(x=>sec.append(el("p","goal",x)))}
     const big=el("p","big",headline(L)),st=Math.min(...L.filter(s=>s.started).map(s=>ms(s.started))),ph=[].concat(p.hours||[]).map(num);
     if(!fin(L)){const t=[];if(st<now)t.push(now-st<36e5?"started under 1 h ago":Math.round((now-st)/H)+" h so far");if(ph.length)t.push("first estimate "+span(ph[0],Math.max(ph[0],ph[1]||0)));if(t.length)big.append(el("span",""," · "+t.join(" · ")))}
     sec.append(big);

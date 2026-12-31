@@ -50,7 +50,7 @@ A step can also have:
 
 - **Progress:** a count, like "312 of 750 rounds"
 - **Question:** something the user needs to decide
-- **Details:** anything else worth knowing, which the page shows when the user clicks the step
+- **Details:** what we're doing in this step and why, in a paragraph or two, which the page shows when the user clicks the step
 
 Here's a plan with two steps:
 
