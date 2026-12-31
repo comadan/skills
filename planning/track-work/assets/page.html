@@ -4,7 +4,8 @@
 <meta name="claude:search" content="A live page for planned and running work. Each step is one line with its place in a dependency graph, a progress bar, the time it should take and whether it is agreed. A coloured box at the top shows any question that needs an answer. Select a step for its details. Similar to a project tracker, roadmap or compact Gantt chart.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#141517);--ink:light-dark(#141517,#f1f2f3);--dim:light-dark(#5b5f66,#a3a8b0);--line:light-dark(#b4b8be,#5c6169);--track:light-dark(#e9eaec,#2b2d31);--hot:#ff4f00;--hot2:light-dark(#ffb08c,#8a3410);--hottext:light-dark(#bd3a00,#ff8a55)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#141517);--ink:light-dark(#141517,#f1f2f3);--dim:light-dark(#5b5f66,#a3a8b0);--line:light-dark(#b4b8be,#5c6169);--track:light-dark(#e9eaec,#2b2d31);--hot:#ff4f00;--hottext:light-dark(#bd3a00,#ff8a55);
+--b0:light-dark(#257de0,#338ced);--b1:light-dark(#00b894,#00a888);--b2:light-dark(#f2a600,#d28e05);--b3:light-dark(#ee7fac,#e24d8b);--b4:light-dark(#008a17,#0aac23);--b5:light-dark(#6a4ce2,#9887ef);--b6:light-dark(#82878f,#858b94)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Geist,Inter,system-ui,sans-serif;padding:28px max(16px,5vw) 40px;overflow-x:clip}
@@ -12,107 +13,267 @@ main,footer{max-width:900px;margin:auto}
 section+section{margin-top:52px}
 h1{font-size:clamp(24px,4vw,30px);line-height:1.15;font-weight:600;letter-spacing:-.015em;margin:0 0 6px}
 .big{font-size:18px;font-weight:500;margin:0 0 2px}
-.goal{margin:0 0 10px;color:var(--dim);max-width:68ch}.link{border:0;background:none;padding:4px 0;font:inherit;font-weight:500;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}.link:focus-visible{outline:2px solid var(--hot)}.big span{font-size:16px;font-weight:400;color:var(--dim)}
-.sum{margin:0 0 18px;color:var(--dim)}
-.ask{background:var(--hot);color:#141517;border-radius:10px;padding:12px 16px;margin:0 0 18px}.ask b{display:block;font-weight:600;font-size:18px}.ask div{margin-top:4px}.ask a{color:inherit;font-weight:600}
+.goal{margin:0 0 10px;color:var(--dim);max-width:68ch}.link{border:0;background:none;padding:4px 0;font:inherit;font-weight:500;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}.link:focus-visible{outline:2px solid var(--ink)}.big span{font-size:16px;font-weight:400;color:var(--dim)}
+.sum{margin:0;color:var(--dim)}.sum b{font-weight:500;color:var(--ink)}.sum.last{margin-bottom:18px}
+.ask{background:color-mix(in srgb,var(--hot) 9%,var(--bg));border-radius:10px;padding:12px 16px;margin:0 0 18px}.ask b{display:block;font-weight:600;color:var(--hottext)}.ask div{margin-top:4px}.ask a{color:inherit;font-weight:600}
 .steps{position:relative}.steps>svg{position:absolute;left:0;top:0;height:100%;overflow:visible;pointer-events:none}
-.row{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) 128px;gap:4px 18px;align-items:center;width:100%;min-height:56px;padding:6px 8px;margin:0;border:0;border-radius:8px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
-.row:hover{background:color-mix(in srgb,var(--track) 45%,transparent)}.row:focus-visible{outline:2px solid var(--hot)}
+.row{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) 148px;gap:4px 18px;align-items:center;width:100%;min-height:56px;padding:6px 8px;margin:0;border:0;border-radius:8px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.row:hover{background:color-mix(in srgb,var(--track) 45%,transparent)}.row:focus-visible{outline:2px solid var(--ink)}
 .name{font-size:17px}.running .name{font-weight:600}.done .name,.done .time{color:var(--dim)}
 .ok{font-size:14px;color:var(--dim)}.warn{color:var(--hottext);font-weight:500}.time{text-align:right;font-variant-numeric:tabular-nums}.running .time{font-weight:600}
-.bar{height:14px;border-radius:7px;background:var(--track);overflow:hidden}.bar i{display:block;height:100%;border-radius:7px;background:var(--hot)}
-.bar i.guess{background:repeating-linear-gradient(115deg,var(--hot) 0 5px,var(--hot2) 5px 9px)}
+.bar{height:14px;border-radius:7px;background:var(--track);overflow:hidden}.bar i{display:block;height:100%;border-radius:7px;background:var(--c)}
+.bar i.guess{background:repeating-linear-gradient(115deg,var(--c) 0 5px,color-mix(in srgb,var(--c) 45%,var(--bg)) 5px 9px)}
 .cnt{font-size:14px;color:var(--dim);font-variant-numeric:tabular-nums}
 .more{padding:0 8px 14px;font-size:15px;color:var(--dim);max-width:62ch}.more p{margin:0 0 10px}.more ul{margin:0 0 6px;padding:0;list-style:none}.more a{color:inherit}
+/* Branches and views */
+.tools{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;margin:0 0 12px}.views{display:flex;border:1px solid var(--line);border-radius:8px;padding:2px}.views button{border:0;border-radius:6px;background:none;color:var(--dim);font:inherit;font-size:15px;padding:5px 12px;min-height:34px;cursor:pointer}.views button[aria-pressed=true]{background:var(--track);color:var(--ink);font-weight:500}.views button:focus-visible{outline:2px solid var(--ink)}.tools .link{font-size:15px;font-weight:400;padding:6px 0}
+.sw{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:8px;background:var(--c)}
+.hit{fill:none;stroke:transparent;pointer-events:stroke;cursor:pointer}svg [data-b]{outline:none}svg circle[data-b],svg .dia[data-b]{pointer-events:all;cursor:pointer}svg .h .v,svg [data-b]:focus-visible .v{stroke-width:5.5}
+.tip{position:absolute;z-index:4;pointer-events:none;background:var(--ink);color:var(--bg);font-size:14px;font-weight:500;padding:4px 9px;border-radius:6px;white-space:nowrap;transform:translate(14px,-50%)}
+.pickd{display:flex;flex-wrap:wrap;gap:2px 16px;align-items:baseline;margin:0 0 6px;padding-top:4px}.pickd b{font-size:18px;font-weight:600}.pickd span:not(.sw){color:var(--dim)}.pickd .link{font-size:15px;font-weight:400}
+.off{opacity:.4}.row.off:hover,.row.off:focus-within{opacity:.85}
+.gantt{display:grid;grid-template-columns:auto minmax(0,1fr);margin-top:4px}.lb{display:flex;align-items:center;border:0;border-top:1px solid var(--track);background:none;color:inherit;font:inherit;font-size:15px;font-weight:500;text-align:left;padding:0 12px 0 0;max-width:130px}button.lb{cursor:pointer}button.lb:hover{text-decoration:underline;text-underline-offset:3px}.lb:focus-visible{outline:2px solid var(--ink)}.lb .sw{flex:none}.lb.solo{max-width:min(34vw,230px);font-weight:400;line-height:1.25}
+.gt{position:relative;border-top:1px solid var(--track)}.gb{position:absolute;height:32px;border:1.5px solid var(--c);border-radius:6px;padding:0 7px;background:none;color:inherit;font:inherit;font-size:14px;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer}.gb.done{background:var(--track);border-color:transparent;color:var(--dim)}.gb.running{background:color-mix(in srgb,var(--c) 9%,var(--bg));font-weight:600}.gb.hot{border:2.5px solid var(--hot)}.gb.maybe{border-style:dashed}.gb.tiny{color:transparent}.gb.sel,.gb:focus-visible{outline:2px solid var(--ink);outline-offset:1px}.gb.dec{width:20px!important;height:20px;margin:6px 0 0 -10px;padding:0;border:3px solid var(--ink);border-radius:2px;background:var(--bg);transform:rotate(45deg);z-index:2}
+.gx{position:absolute;line-height:32px;font-size:14px;color:var(--dim);white-space:nowrap;pointer-events:none}.nowl{position:absolute;top:0;bottom:0;width:2px;background:var(--ink);pointer-events:none}.ax{position:relative;height:28px;border-top:1px solid var(--track);font-size:14px;color:var(--dim)}.ax span{position:absolute;top:3px;transform:translateX(-50%)}.ax .nw{color:var(--ink);font-weight:600}
+.map{position:relative;overflow-x:auto;padding-bottom:6px;width:max(100%,min(1180px,90vw));left:50%;transform:translateX(-50%)}.map svg{display:block}.map text{font-size:13px;fill:var(--ink);paint-order:stroke;stroke:var(--bg);stroke-width:4px;text-anchor:middle;pointer-events:none}.map text.done{fill:var(--dim)}.map text.running{font-weight:600}.map .st{cursor:pointer}.map .st:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
+section{position:relative}.card{position:absolute;z-index:5;width:min(340px,calc(100vw - 32px));box-sizing:border-box;background:var(--bg);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 24px rgb(0 0 0/.18);padding:12px 14px}.card h2{font-size:17px;font-weight:600;margin:0 30px 4px 0}.card .more{padding:0}.card .x{position:absolute;top:4px;right:4px;width:36px;height:36px;border:0;background:none;color:var(--dim);font:inherit;font-size:20px;cursor:pointer}.card .x:focus-visible{outline:2px solid var(--ink)}
+/* Steps that need the person: an outlined row, and a question mark on the dot. */
+.row.you{box-shadow:inset 0 0 0 1.5px var(--hot);background:color-mix(in srgb,var(--hot) 9%,transparent)}.row.you+.row.you{margin-top:4px}.gb.hot{background:var(--hot);color:#141517;font-weight:600}.gb.hot.tiny{color:transparent}.gb.hot.tiny::after{content:"?";position:absolute;inset:0;color:#141517;font-weight:700;line-height:27px;text-align:center}.gx.hot{color:var(--hottext);font-weight:600}span.gb{box-sizing:border-box;line-height:29px;cursor:default}.gb.again{border-width:1.5px;color:var(--dim);background:none;cursor:default}.key{margin:12px 0 0;font-size:14px;color:var(--dim)}.key b{display:inline-block;width:20px;border-radius:5px;background:var(--hot);color:#141517;text-align:center;font-weight:700;margin-right:6px}.gb.dec.hot{border-color:var(--hot)}.gb.dec.hot::after{content:"?";position:absolute;inset:0;transform:rotate(-45deg);font-size:12px;font-weight:700;line-height:14px;text-align:center;color:#141517}.map text.you{fill:var(--hottext);font-weight:600}
+svg [data-s]{pointer-events:all;cursor:pointer}svg [data-s]:hover,.map .st:hover circle:first-of-type,.map .st:hover .dia{stroke-width:6}
 footer{margin-top:26px;font-size:14px;color:var(--dim)}
 @media(max-width:600px){.row{grid-template-columns:minmax(0,1fr) auto;padding-block:9px}.mid{grid-column:1/-1;order:3}.time{align-self:start}}
 </style></head><body>
 <main id="main"><p id="msg">Loading…</p></main><footer id="foot"></footer>
 <script>
 {
-const $=i=>document.getElementById(i),H=36e5,open=new Set();
+const $=i=>document.getElementById(i),H=36e5,open=new Set(),ui={};
 let plans=null;
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const paras=t=>String(t||"").split(/\n\s*\n/).filter(x=>x.trim());
 const ms=t=>Date.parse(t)||0,num=x=>Number(x)||0;
 const half=x=>{const r=x<10?Math.round(x*2)/2:Math.round(x);return Math.floor(r)+(r%1?"½":"")||"0"};
 const span=(a,b)=>{if(b<1)return a*60<5?`under ${Math.max(5,Math.ceil(b*12)*5)} min`:`${Math.round(a*12)*5}–${Math.ceil(b*12)*5} min`;
-  if(a<.25)return `under ${half(b).replace(/^0/,"")} h`;const x=half(a).replace(/^0(?=½)/,""),y=half(b);return x===y?`${x} h`:`${x}–${y} h`};
-function derive(plan,now){
-  const m={},list=(plan.steps||[]).map(s=>({...s,id:s.name}));
-  for(const s of list){
+  if(a<.25)return `under ${half(b).replace(/^0/,"")} hour${b>1?"s":""}`;const x=half(a).replace(/^0(?=½)/,""),y=half(b);return x===y?`${x} hour${y==="½"||y==="1"?"":"s"}`:`${x}–${y} hour${y==="1"?"":"s"}`};
+// Steps come out in time order: what's done, then what's running, then what comes next. A step never comes before one it waits for.
+// pick says which way each open decision goes. Steps that belong to another option are left out.
+function derive(plan,now,pick={}){
+  const src=plan.steps||[],decs=src.filter(s=>s.options),way=d=>d.chosen||pick[d.name],m={},list=[];
+  const wait=src.map((s,i)=>({...s,id:s.name,i,b:s.branch||""})).filter(s=>!s.if||decs.every(d=>!d.options.includes(s.if)||!way(d)||way(d)===s.if));
+  const known=new Set(wait.map(s=>s.id));
+  for(const s of wait){
     const h=[].concat(s.hours??0),g=/^\s*([\d.,]+) of ([\d.,]+)\s*(.*)$/.exec(s.progress||"")||[],n=x=>num((x||"").replace(/,/g,""));
-    s.low=num(h[0]);s.high=Math.max(s.low,num(h[1]));s.needs=[].concat(s.after||[]).filter(i=>m[i]);s.count=n(g[1]);s.total=n(g[2]);
+    s.low=num(h[0]);s.high=Math.max(s.low,num(h[1]));s.needs=[].concat(s.after||[]).filter(i=>known.has(i)&&i!==s.id);s.count=n(g[1]);s.total=n(g[2]);s.maybe=!!s.if&&decs.some(d=>d.options.includes(s.if)&&!d.chosen);
     const live=s.status==="running",el=s.started?(now-ms(s.started))/H:0,c=s.count,t=s.total;
     s.counted=s.status==="done"||t>0;s.f=s.status==="done"?1:t?Math.min(1,c/t):live?Math.min(.95,el/((s.low+s.high)/2||1)):0;
     let a=s.low,b=s.high;
     if(live){a=Math.max(0,s.low-el);b=s.high-el;
       if(t&&s.f>=.05){const at=plan.updated?(ms(plan.updated)-ms(s.started))/H:el,r=at/s.f-el;a=Math.max(0,r*.85);b=Math.max(.1,r*1.15)}
-      s.late=b<=0;if(s.late)b=0}
+      s.late=b<=0;s.over=-b;if(s.late)b=0}
     if(s.status==="done")a=b=0;
-    s.a=a;s.b=b;
-    s.e0=a*H+Math.max(now,...s.needs.map(i=>m[i].e0));s.e1=b*H+Math.max(now,...s.needs.map(i=>m[i].e1));m[s.id]=s}
+    s.a=a;s.b1=b}
+  while(wait.length){
+    let ok=wait.filter(s=>s.needs.every(i=>m[i]));if(!ok.length){ok=[wait[0]];ok[0].needs=ok[0].needs.filter(i=>m[i])}
+    for(const s of ok){const p=s.needs.map(i=>m[i]);s.e0=s.a*H+Math.max(now,...p.map(x=>x.e0));s.e1=s.b1*H+Math.max(now,...p.map(x=>x.e1));s.own=Math.max(now,(s.e0+s.e1)/2);
+      const q=s.repeat;if(q&&s.status!=="done"){const body=[],seen=i=>{const x=i===s.id?s:m[i];if(x&&!body.includes(x)&&(i===q.from||i===s.id||reach(x,q.from))){body.push(x);if(i!==q.from)x.needs.forEach(seen)}},reach=(x,to)=>x.id===to||x.needs.some(n=>m[n]&&reach(m[n],to));seen(s.id);s.more=Math.max(0,(q.max||(q.round||1)+1)-(q.round||1));s.e1+=s.more*H*(q.from&&m[q.from]?body.reduce((t,x)=>t+x.high,0):s.high)}
+      s.at=s.started&&s.status!=="planned"?ms(s.started):s.status==="done"?Math.max(0,...p.map(x=>x.at)):Math.max(now,...p.map(x=>(x.e0+x.e1)/2))}
+    const s=ok.sort((x,y)=>(y.status==="done")-(x.status==="done")||x.at-y.at||x.i-y.i)[0];m[s.id]=s;list.push(s);wait.splice(wait.indexOf(s),1)}
+  list.by=m;list.names=[...new Set(src.map(s=>s.branch).filter(b=>b&&list.some(s=>s.b===b)))];
+  const all=[...new Set(src.map(s=>s.branch).filter(Boolean))];list.color=b=>b?`var(--b${Math.min(6,all.indexOf(b))})`:"var(--line)";
+  for(const s of list)s.end=s.finished&&s.status==="done"?ms(s.finished):s.status==="done"?Math.min(now,s.at+(s.low+s.high)/2*H,...list.filter(x=>x.needs.includes(s.id)&&x.status!=="planned").map(x=>x.at)):Math.max(now,(s.e0+s.e1)/2);
   return list}
+// What needs the person now: a question to answer or a step to agree to.
+const pct=s=>s.status==="running"&&s.total?`${Math.round(100*s.f)}% · `:"";
+const round=p=>p.round?`round ${p.round}${p.max?" of up to "+p.max:""}`:"";
+const loop=s=>{const p=s.repeat;return p?`${p.from&&p.from!==s.id?"Back to "+p.from:"Repeats"}${p.until?" until "+p.until:""}`:""};
+const turns=s=>{const p=s.repeat,u=p.until?"until "+p.until:"",n=round(p);return n?n[0].toUpperCase()+n.slice(1)+(u?", "+u:""):"Repeats"+(u?" "+u:"")};
+const need=s=>s.question?"input needed":"approval needed";
+const you=s=>s.status!=="done"&&(!!s.question||!s.agreed);
+const waits=(s,L)=>s.needs.map(i=>L.by[i]).filter(p=>p.status!=="done");
+const names=S=>{const n=S.map(s=>s.name);return n.length>3?`${n.slice(0,2).join(", ")} and ${n.length-2} more`:n.join(", ").replace(/, ([^,]*)$/," and $1")};
 const day=t=>{const d=new Date(t),n=new Date(),k=Math.round((new Date(d).setHours(0,0,0,0)-new Date(n).setHours(0,0,0,0))/864e5);
   return k<=0?"today":k===1?"tomorrow":d.toLocaleDateString(undefined,k<7?{weekday:"long"}:{month:"short",day:"numeric"})};
-function headline(L){
+function headline(L,plan,now){
   if(L.every(s=>s.status==="done"))return "Done";
+  const ds=L.filter(s=>s.options&&!s.chosen).slice(0,4),end=pick=>Math.max(...derive(plan,now,pick).map(s=>s.end));
+  if(ds.length){
+    let ways=[{}];for(const d of ds)ways=ways.flatMap(w=>d.options.map(o=>({...w,[d.name]:o})));
+    const T=ways.map(end),lo=day(Math.min(...T)),hi=day(Math.max(...T));
+    if(lo!==hi)return "Likely done "+(ds.length===1?ds[0].options.map((o,i)=>`${day(T[i])} with ${o}`).join(", or "):`${lo} to ${hi}, depending on the decisions`);
+    return "Likely done "+lo}
   const e0=Math.max(...L.map(s=>s.e0)),e1=Math.max(...L.map(s=>s.e1)),a=day(e0),b=day(e1);
   return a===b?`Likely done ${a}`:`Likely done ${a} or ${b}`.replace(/(\w+ \d+) or (\w+ \d+)/,"$1 to $2")}
 // Lanes: a step continues a lane it depends on when nothing else sits in between, otherwise it opens the lowest free one.
+// With named branches, each branch keeps one lane, and steps without a branch stay in the first one.
 function lanes(L){
+  if(L.names?.length)return branchLanes(L);
   const at={},used=[],edges=[],free=(l,a,b,by)=>!used.some(u=>u[0]===l&&u[3]!==by&&u[1]<b&&u[2]>a);
   L.forEach((s,r)=>{
     const ps=s.needs.map(i=>at[i]).sort((a,b)=>a.l-b.l),last=Math.max(r,...L.map((x,i)=>x.needs.includes(s.id)?i:0));
     let l=ps.find(p=>free(p.l,p.r,r+.5,p.s.id))?.l;
     if(l==null)for(l=0;!free(l,Math.min(r-.5,...ps.map(p=>p.r)),last+.1);)l++;
     // Each line runs down its parent's lane if that is clear, otherwise down the child's.
-    for(const p of ps){const own=p.l===l||free(p.l,p.r,r,p.s.id);edges.push([p,{r,l},own]);if(!own)used.push([l,p.r,r,s.id])}
+    for(const p of ps){const own=p.l===l||free(p.l,p.r,r,p.s.id);edges.push([p,{r,l,s},own]);if(!own)used.push([l,p.r,r,s.id])}
     used.push([l,r-.5,Math.max(r+.4,last-.1),s.id]);at[s.id]={r,l,s}});
   return {at,edges,n:1+Math.max(0,...Object.values(at).map(x=>x.l))}}
+function branchLanes(L){
+  const at={},edges=[],used=[],row={},of={"":0};L.forEach((s,r)=>row[s.id]=r);
+  const ends=b=>{const S=L.filter(s=>s.b===b);return[S[0],S.at(-1)]},drawn=(p,s)=>p.b===s.b||ends(s.b)[0]===s||ends(p.b)[1]===p||!p.b||!s.b;
+  for(const b of L.names){const S=L.filter(s=>s.b===b),R=S.flatMap(s=>[row[s.id],...s.needs.filter(i=>i in row&&drawn(L[row[i]],s)).map(i=>row[i]),...L.filter(x=>x.needs.includes(s.id)&&drawn(s,x)).map(x=>row[x.id])]),a=Math.min(...R),z=Math.max(...R);
+    let l=1;while(used.some(u=>u[0]===l&&u[1]<z&&u[2]>a))l++;used.push([l,a,z]);of[b]=l}
+  L.forEach((s,r)=>{at[s.id]={r,l:of[s.b],s};for(const i of s.needs){const p=at[i];if(!p||!drawn(p.s,s))continue;
+    // A line leaves its parent at once when a branch starts, and joins at the end when a branch finishes.
+    edges.push([p,at[s.id],!(s.b&&ends(s.b)[0]===s)])}});
+  return{at,edges,n:1+Math.max(...Object.values(of))}}
 function rail(box,G){
-  const NS="http://www.w3.org/2000/svg",svg=box.querySelector("svg"),top=box.getBoundingClientRect().top;
-  const ys=[...box.querySelectorAll(".row")].map(r=>{const n=r.querySelector(".name").getBoundingClientRect();return n.top+n.height/2-top}),X=l=>10+l*20;
-  svg.replaceChildren();svg.setAttribute("width",G.n*20);
-  const add=(t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);svg.append(e)};
-  for(const[p,c,own]of G.edges){const x=X(p.l),y=ys[p.r],u=X(c.l),v=ys[c.r],k=Math.min(26,(v-y)/2);
-    add("path",{d:x===u?`M${x} ${y}V${v}`:own?`M${x} ${y}V${v-k}C${x} ${v-k/3} ${u} ${v-k*.7} ${u} ${v}`:`M${x} ${y}C${x} ${y+k*.7} ${u} ${y+k/3} ${u} ${y+k}V${v}`,fill:"none","stroke-width":2.5,style:"stroke:var(--line)"})}
-  for(const{r,l,s}of Object.values(G.at)){const on=s.status==="running",dn=s.status==="done",bad=s.status==="stuck"||!!s.question&&!dn;
-    add("circle",{cx:X(l),cy:ys[r],r:on||bad?9:7.5,"stroke-width":2.5,style:`fill:var(${on?"--hot":dn?"--line":"--bg"});stroke:var(${on||bad?"--hot":"--line"})`});
-    if(dn)add("path",{d:`M${X(l)-3.5} ${ys[r]}l2.5 3 4.5-5.5`,fill:"none","stroke-width":2,style:"stroke:var(--bg)"})}}
-const ro=new ResizeObserver(es=>es.forEach(e=>e.target.G&&rail(e.target,e.target.G)));
-function row(s,box,again){
-  const b=el("button","row "+s.status);b.id="s-"+s.key;b.type="button";b.setAttribute("aria-expanded",open.has(s.key));
+  const svg=box.querySelector("svg"),w=G.w,X=l=>10+l*w,L=G.L,U=G.u;
+  const ys=[...box.querySelectorAll(".row")].map(r=>{const n=r.querySelector(".name").getBoundingClientRect();return r.offsetTop+n.top-r.getBoundingClientRect().top+Math.min(n.height,26)/2});
+  svg.replaceChildren();svg.setAttribute("width",(G.n+1)*w);const by={},off=b=>U.hi&&b!==U.hi;
+  const grp=b=>by[b]??=branchGroup(svg,b,G);
+  for(const[p,c,own]of G.edges){const x=X(p.l),y=ys[p.r],u=X(c.l),v=ys[c.r],k=Math.min(26,(v-y)/2),b=c.s.b&&!own?c.s.b:p.s.b||c.s.b;
+    const d=x===u?`M${x} ${y}V${v}`:own?`M${x} ${y}V${v-k}C${x} ${v-k/3} ${u} ${v-k*.7} ${u} ${v}`:`M${x} ${y}C${x} ${y+k*.7} ${u} ${y+k/3} ${u} ${y+k}V${v}`;
+    line(grp(b),d,b,p.s.maybe&&b===p.s.b||c.s.maybe&&b===c.s.b,w,L)}
+  for(const s of G.loops||[]){const a=G.at[s.id],z=G.at[s.repeat.from],x=X(G.n)+2,p=ys[a.r],q=ys[z.r];arrow(svg,`M${X(a.l)+11} ${p}H${x-8}Q${x} ${p} ${x} ${p-8}V${q+8}Q${x} ${q} ${x-8} ${q}H${X(z.l)+15}`,X(z.l)+13,q,-90,s.status==="done")}
+  for(const b in by)if(off(b))by[b].classList.add("off");if(by[U.hi])svg.append(by[U.hi]);
+  for(const{r,l,s}of Object.values(G.at)){let g=svg;if(off(s.b)){sv(svg,"circle",{cx:X(l),cy:ys[r],r:7,style:"fill:var(--bg)"});g=sv(svg,"g",{class:"off"})}dot(g,X(l),ys[r],s,L)}
+  touch(box,svg,U,L)}
+const NS="http://www.w3.org/2000/svg",sv=(p,t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p.append(e);return e};
+function branchGroup(svg,b,G){return b?sv(svg,"g",{"data-b":b,id:`g-${G.key}-${G.L.names.indexOf(b)}`,tabindex:0,role:"button","aria-label":b+" branch","aria-pressed":G.u.hi===b}):sv(svg,"g",{})}
+function arrow(g,d,x,y,turn,dim){const k=sv(g,"g",{class:dim?"off":""});sv(k,"path",{d,fill:"none","stroke-width":2,"stroke-dasharray":"5 4",style:"stroke:var(--ink)"});sv(k,"path",{d:"M0 0l-5 -8h10z",transform:`translate(${x} ${y}) rotate(${-turn})`,style:"fill:var(--ink)"});return k}
+function line(g,d,b,maybe,hit,L){sv(g,"path",{d,class:"v",fill:"none","stroke-width":b?3.5:2.5,"stroke-linecap":"round","stroke-dasharray":maybe?"1 7":"",style:`stroke:${L.color(b)}`});if(b)sv(g,"path",{d,class:"hit","stroke-width":Math.min(20,hit)})}
+function dot(svg,x,y,s,L){
+  const on=s.status==="running",dn=s.status==="done",bad=s.status==="stuck"||you(s),b={...s.b&&{"data-b":s.b},"data-s":s.key},c=L.color(s.b);
+  if(you(s))sv(svg,"ellipse",{cx:x,cy:y,rx:17,ry:17,style:"fill:color-mix(in srgb,var(--hot) 24%,var(--bg));pointer-events:none"});
+  const ask=()=>{if(you(s))sv(svg,"text",{x,y:y+4.5,"text-anchor":"middle",class:"q",style:`font-size:13px;font-weight:700;stroke:none;pointer-events:none;fill:var(--hottext)`}).textContent="?"};
+  if(s.options){sv(svg,"path",{...b,class:"dia",d:you(s)?`M${x} ${y-14}l14 14l-14 14l-14 -14z`:`M${x} ${y-11}l11 11l-11 11l-11 -11z`,"stroke-width":3,style:`fill:var(${dn?"--ink":"--bg"});stroke:var(${bad?"--hot":"--ink"})`});return ask()}
+  sv(svg,"circle",{...b,cx:x,cy:y,r:you(s)?10:on||bad?9:7.5,"stroke-width":s.b?3:2.5,style:`fill:${dn?c:"var(--bg)"};stroke:${bad?"var(--hot)":on&&!s.b?"var(--ink)":c}`});if(on&&!you(s))sv(svg,"circle",{cx:x,cy:y,r:4.5,style:`fill:${bad?"var(--hot)":s.b?c:"var(--ink)"};pointer-events:none`});ask();
+  if(dn)sv(svg,"path",{d:`M${x-3.5} ${y}l2.5 3 4.5-5.5`,fill:"none","stroke-width":2,style:"stroke:var(--bg);pointer-events:none"})}
+// Point at a branch to see its name. Select it to bring its steps to the top.
+function touch(box,svg,U,L){
+  const find=e=>e.target.closest?.("[data-b]")?.dataset.b,clear=()=>{box.querySelector(".tip")?.remove();svg.querySelectorAll(".h").forEach(g=>g.classList.remove("h"))};
+  const show=(b,x,y)=>{clear();if(!b)return;const t=el("div","tip",b);t.style.left=x+"px";t.style.top=y+"px";box.append(t);svg.querySelectorAll("g[data-b]").forEach(g=>g.dataset.b===b&&g.classList.add("h"))};
+  svg.onpointermove=e=>{const r=box.getBoundingClientRect();show(find(e),e.clientX-r.left+box.scrollLeft,e.clientY-r.top)};svg.onpointerleave=clear;
+  svg.onclick=e=>{const b=find(e),s=e.target.dataset.s;if(s)$("s-"+s).click();else if(b)select(U,b)};
+  svg.onfocusin=e=>{const b=find(e),r=box.getBoundingClientRect(),q=e.target.getBoundingClientRect();if(b&&e.target.matches(":focus-visible"))show(b,q.right-r.left,q.top-r.top+20)};svg.onfocusout=clear;
+  svg.onkeydown=e=>{const b=find(e);if(b&&(e.key==="Enter"||e.key===" ")){e.preventDefault();select(U,b)}}}
+function select(U,b){
+  const was=Object.fromEntries([...document.querySelectorAll(".row[id]")].map(r=>[r.id,r.getBoundingClientRect().top]));
+  U.hi=U.hi===b?null:b;U.only=false;U.pick=null;draw();
+  if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;
+  for(const r of document.querySelectorAll(".row[id]")){const d=was[r.id]-r.getBoundingClientRect().top;if(d)r.animate([{transform:`translateY(${d}px)`},{transform:"none"}],{duration:320,easing:"cubic-bezier(.2,.8,.2,1)"})}}
+const ro=new ResizeObserver(es=>es.forEach(e=>e.target.fit?e.target.fit():e.target.G&&rail(e.target,e.target.G)));
+function row(s,box,L,U){
+  const again=draw;
+  const b=el("button","row "+s.status);b.id="s-"+s.key;b.style.setProperty("--c",s.b?L.color(s.b):"var(--ink)");if(you(s))b.classList.add("you");b.type="button";b.setAttribute("aria-expanded",open.has(s.key));
   b.onclick=()=>{open.has(s.key)?open.delete(s.key):open.add(s.key);again();$("s-"+s.key)?.focus()};
   b.append(el("span","name",s.name));const mid=el("span","mid");
-  if(s.question&&s.status!=="done")mid.append(el("span","ok warn","Needs your input"));
+  if(s.question&&s.status!=="done")mid.append(el("span","ok warn","Input needed"));
   if(s.status==="stuck"&&!s.question)mid.append(el("span","ok warn","Stuck"));
   else if(s.status==="running"){if(s.question)mid.replaceChildren();const t=el("span","bar"),i=el("i",s.counted?"":"guess");t.style.display="block";i.style.width=100*s.f+"%";t.append(i);mid.append(t);
-    if(s.progress)mid.append(el("span","cnt",s.progress));if(!s.agreed)mid.append(el("span","ok warn"," Needs your OK"))}
-  else if(s.status!=="done"&&!s.question)mid.append(s.agreed?el("span","ok","✓ You agreed to this"):el("span","ok warn","Needs your OK"));
-  b.append(mid,el("span","time",s.status==="done"?"Done":s.late?"Overdue":s.status==="running"?span(s.a,s.b)+" left":span(s.a,s.b)));box.append(b);
-  if(open.has(s.key)){const d=el("div","more");
-    paras(s.details).forEach(x=>d.append(el("p","",x)));
-    if(s.status!=="done"&&s.high)d.append(el("p","",`This step should take ${span(s.low,s.high)} in total.`));
-    box.append(d)}}
+    if(s.repeat)mid.append(el("span","cnt",(s.progress?s.progress+" · ":"")+"↻ "+turns(s)));else if(s.progress||s.late)mid.append(el("span","cnt",s.progress||`Expected ${span(s.low,s.high)}`));if(!s.agreed)mid.append(el("span","ok warn"," Approval needed"))}
+  else if(s.status!=="done"&&!s.question){
+    const other=waits(s,L).filter(p=>p.b&&s.b&&p.b!==s.b&&L.some(x=>x.b===p.b&&L.indexOf(x)>L.indexOf(p))),only=s.maybe&&s.needs.some(i=>L.by[i].options);
+    if(s.repeat&&s.agreed)mid.append(el("span","ok","↻ "+turns(s)));else mid.append(!s.agreed?el("span","ok warn","Approval needed"):el("span","ok",s.options?s.options.join(" or ")+"?":only?"Only if we choose "+s.if:other.length?"Waits for "+names(other):"✓ Approved"))}
+  else if(s.options&&s.chosen)mid.append(el("span","ok",`Chose ${s.chosen}, not ${s.options.filter(o=>o!==s.chosen).join(" or ")}`));
+  b.append(mid,el("span","time",left(s)));box.append(b);
+  if(open.has(s.key))box.append(more(s,L,U))}
+const left=s=>s.status==="done"?"Done":s.options?"Decision":s.late?plain(s.over)+" over":s.status==="running"?span(s.a,s.b1)+" left":span(s.a,s.b1);
+const plain=x=>x<1?Math.max(5,Math.round(x*12)*5)+" min":(n=>n+(n===1?" hour":" hours"))(Math.round(x));
+function more(s,L,U){
+  const d=el("div","more"),w=waits(s,L);paras(s.details).forEach(x=>d.append(el("p","",x)));
+  if(!s.agreed&&s.status==="planned")d.append(el("p","","We won’t start this step until you approve it. You can answer in the chat, or comment here if you’d change something."));
+  if(w.length)d.append(el("p","",`Waits for ${names(w)}.`));
+  if(s.repeat)d.append(el("p","",`↻ ${loop(s)}.${s.repeat.round&&s.status!=="done"?` This is ${round(s.repeat)}.`:""}`));
+  if(s.status!=="done"&&s.high&&!s.options)d.append(el("p","",s.late?`We expected this step to take ${span(s.low,s.high)}, and it has taken ${plain(s.high+s.over)} so far.`:`This step should take ${span(s.low,s.high)} in total.`));
+  if(s.b&&U.hi!==s.b){const p=el("p"),b=el("button","link",s.b);b.type="button";b.onclick=()=>select(U,s.b);p.append("Part of ",b);d.append(p)}
+  return d}
+// Views: the list of steps, a timeline and a map.
+function steps(sec,L,U,key){
+  const list=(S,cls)=>{const M=Object.assign([...S],{names:L.names.filter(b=>S.some(s=>s.b===b)),color:L.color,by:L.by}),G=lanes(M),box=el("div","steps "+cls);if(U.only){for(const a of Object.values(G.at))a.l=0;G.n=1}
+    Object.assign(G,{L:M,u:U,key:key+cls,w:innerWidth<600?Math.min(18,96/G.n):20});box.G=G;G.loops=M.filter(s=>s.repeat&&s.repeat.from!==s.id&&G.at[s.repeat.from]);box.style.paddingLeft=(G.n+(G.loops.length?1:0))*G.w+6+"px";box.append(document.createElementNS(NS,"svg"));S.forEach(s=>{row(s,box,L,U);if(U.hi&&s.b!==U.hi)box.lastChild.classList.add("off")});sec.append(box);rail(box,G);ro.observe(box)};
+  if(!U.hi||U.only)return list(U.hi?L.filter(s=>s.b===U.hi):L,"");
+  // The branch moves up as far as it can, but its steps stay below the ones they wait for.
+  const up=new Set(),lift=s=>{if(!up.has(s)){s.needs.forEach(i=>lift(L.by[i]));up.add(s)}};L.filter(s=>s.b===U.hi).forEach(lift);L.forEach(s=>up.add(s));list([...up],"")}
+// The details of the picked step open next to it.
+function legend(sec,L){if(L.some(you)){const k=el("p","key");k.append(el("b","","?"),"Input or approval needed");sec.append(k)}}
+function card(sec,L,U,pre){
+  const s=L.find(s=>s.key===U.pick),at=()=>s&&$(pre+s.key);if(!s||!at())return;
+  const c=el("div","card"),x=el("button","x","×");x.type="button";x.setAttribute("aria-label","Close");x.onclick=()=>pickStep(U,s);c.append(x,el("h2","",`${s.name} · ${left(s)}`),more(s,L,U));sec.append(c);
+  const put=()=>{const n=at();if(!n)return;sec.style.paddingBottom="";const a=n.getBoundingClientRect(),b=sec.getBoundingClientRect(),m=n.closest(".map")?.getBoundingClientRect(),mid=a.left+a.width/2,w=c.offsetWidth;
+    c.style.visibility=m&&(mid<m.left||mid>m.right)?"hidden":"";c.style.left=Math.max(12,Math.min(document.documentElement.clientWidth-w-12,mid-w/2))-b.left+"px";const y=(m?a.top+82:a.bottom+8)-b.top;c.style.top=y+"px";sec.style.paddingBottom=Math.max(0,y+c.offsetHeight-b.height)+"px"};
+  put();return put}
+const pickStep=(U,s)=>{U.pick=U.pick===s.key?null:s.key;draw()};
+// Without named branches, the timeline and the map use the lanes of the list.
+const rowsOf=L=>{if(L.names.length)return{of:s=>s.b,rows:[...(L.some(s=>!s.b)?[""]:[]),...L.names]};const G=lanes(L);return{of:s=>G.at[s.id].l,rows:[...Array(G.n).keys()]}};
+function timeline(sec,L,U,key,now){
+  const t0=Math.min(...L.map(s=>s.at||now)),t1=Math.max(now+1,...L.map(s=>s.end)),past=t0<now?Math.max(.15,Math.min(.7,(now-t0)/(t1-t0))):.02,X=t=>t<=now?Math.max(0,(t-t0)/(now-t0||1))*past:past+(t-now)/(t1-now)*(1-past),g=el("div","gantt"),plain1=!L.names.length,R=plain1?{of:s=>s,rows:[...L]}:rowsOf(L);
+  let rows=R.rows;if(U.hi)rows=[U.hi,...U.only?[]:rows.filter(b=>b!==U.hi)];
+  for(const b of rows){const named=typeof b==="string",off=U.hi&&b!==U.hi?" off":"",l=el(b&&named?"button":"div","lb"+off),r=el("div","gt"+off),ends=[];
+    if(named&&L.names.length){const c=el("span","sw");c.style.setProperty("--c",L.color(b));l.append(c,b||"Shared steps");if(b){l.type="button";l.id=`l-${key}-${L.names.indexOf(b)}`;l.onclick=()=>select(U,b)}}
+    if(plain1){l.append(b.name);l.classList.add("solo")}
+    for(const s of L.filter(s=>R.of(s)===b)){const a=Math.min(.985,X(s.at)),z=s.options?a+.03:Math.max(a+.012,X(s.more?s.own:s.end)),from=s.options?a-.03:a;let k=ends.findIndex(e=>e<=from+.002);if(k<0)k=ends.length;ends[k]=s.more?Math.max(z,X(s.end)):z;const ghost=(u,v,c,t)=>{if(v-u<.01)return;const e=el("span","gb "+c,t);e.dataset.n=t;e.title=t;e.style.cssText=`left:${100*u}%;top:${7+k*38}px;width:calc(${100*(v-u)}% - 3px)`;e.style.setProperty("--c",L.color(s.b));r.append(e)};
+      if(s.more)ghost(z,X(s.end),"maybe again","↻ "+(!s.repeat.max?"maybe more rounds":s.more===1?"up to 1 more round":`up to ${s.more} more rounds`));
+      const lp=L.find(x=>x.repeat&&x.repeat.round>1&&(x.repeat.from||x.id)===s.id);if(lp&&s.started){const u=Math.max(t0,...s.needs.map(i=>L.by[i].end)),n=lp.repeat.round-1;ghost(X(u),X(s.at),"done",n===1?"Round 1":`Rounds 1–${n}`)}
+      const h=s.status!=="done"&&(you(s)||s.status==="stuck"),x=el("button",`gb ${s.status}${h?" hot":""}${s.maybe?" maybe":""}${s.options?" dec":""}${U.pick===s.key?" sel":""}`,s.options?"":(you(s)?"? ":"")+pct(s)+s.name);
+      x.type="button";x.id="t-"+s.key;x.dataset.n=pct(s)+s.name+(you(s)?": "+need(s):"");x.setAttribute("aria-label",`${s.name}, ${left(s)}${you(s)?", needs you":""}`);x.style.cssText=`left:${100*a}%;top:${7+k*38}px;`+(s.options?"":`width:calc(${100*(z-a)}% - 3px)`);x.style.setProperty("--c",L.color(s.b));x.onclick=()=>pickStep(U,s);if(plain1)x.dataset.n=you(s)?need(s):pct(s).replace(" · ","")||left(s),x.textContent=x.dataset.n;
+      if(s.status==="running"&&!h){const w=z-a||1,q=t=>Math.max(0,Math.min(100,100*(X(t)-a)/w)),e=s.at+s.high*H;x.style.backgroundImage=(s.late?`repeating-linear-gradient(115deg,transparent 0 4px,color-mix(in srgb,var(--c) 70%,var(--bg)) 4px 7px)`:"none")+`,linear-gradient(color-mix(in srgb,var(--c) 32%,var(--bg)) 0 0)`;x.style.backgroundRepeat="no-repeat";x.style.backgroundSize=s.late?`${100-q(e)}% 100%,100% 100%`:`0 0,${q(now)}% 100%`;x.style.backgroundPosition="100% 0,0 0"}r.append(x)}
+    r.style.minHeight=ends.length*38+8+"px";const n=el("i","nowl");n.style.left=100*past+"%";r.append(n);g.append(l,r)}
+  const ax=el("div","ax"),mk=(t,p,c)=>{const e=el("span",c,t);e.style.left=100*p+"%";ax.append(e)};mk("Now",past,"nw");let lastx=past;
+  for(let d=new Date(now),i=0;i<60;i++){d.setDate(d.getDate()+1);d.setHours(0,0,0,0);const x=X(+d);if(+d>=t1||x>.96)break;if(x-lastx>.12){mk(d.toLocaleDateString(undefined,t1-now<6048e5?{weekday:"short"}:{month:"short",day:"numeric"}),x);lastx=x}}
+  g.append(el("div"),ax);sec.append(g);legend(sec,L);fit(g);const put=card(sec,L,U,"t-");g.fit=()=>{fit(g);put?.()};ro.observe(g)}
+// Short bars get their name beside them when there's room.
+function fit(g){g.querySelectorAll(".gx").forEach(x=>x.remove());for(const r of g.querySelectorAll(".gt")){const B=[...r.querySelectorAll(".gb")];for(const b of B){if(b.matches("span")){b.classList.toggle("tiny",b.clientWidth<44);continue}
+  const small=b.clientWidth<b.dataset.n.length*7.6+16;b.classList.toggle("tiny",small&&b.clientWidth<64);if(!small||b.matches(".done"))continue;
+  const end=b.offsetLeft+b.offsetWidth+5,next=Math.min(r.clientWidth,...B.filter(o=>o!==b&&Math.abs(o.offsetTop-b.offsetTop)<30&&o.offsetLeft>b.offsetLeft).map(o=>o.offsetLeft)),hot=b.matches(".hot"),x=el("span",hot?"gx hot":"gx",b.dataset.n);
+  x.style.cssText=`left:${end}px;top:${b.matches(".dec")?b.offsetTop-6:b.offsetTop}px`;r.append(x);if(hot&&x.offsetWidth>next-end)x.textContent=b.dataset.n.split(": ")[0];const w=x.offsetWidth,prev=Math.max(0,...B.filter(o=>o!==b&&Math.abs(o.offsetTop-b.offsetTop)<30&&o.offsetLeft<b.offsetLeft).map(o=>o.offsetLeft+o.offsetWidth));
+  if(w<=next-end)b.classList.add("tiny");else if((hot||b.clientWidth<64)&&w+10<b.offsetLeft-prev){x.style.left=b.offsetLeft-w-(b.matches(".dec")?14:5)+"px";if(hot)b.classList.add("tiny")}else x.remove()}}}
+function map(sec,L,U,key){
+  const box=el("div","map"),depth={},R=rowsOf(L);for(const s of L)depth[s.id]=1+Math.max(-1,...s.needs.map(i=>depth[i]));
+  // A branch that starts from another one sits next to it, and shared steps run through the middle.
+  let rows=R.rows;if(L.names.length){rows=[];for(const b of L.names){const p=L.find(s=>s.b===b).needs.map(i=>L.by[i].b).find(x=>x&&rows.includes(x));rows.splice(p?rows.indexOf(p)+1:rows.length,0,b)}if(L.some(s=>!s.b))rows.splice(Math.floor(rows.length/2),0,"")}
+  const slot={},n=Math.max(...Object.values(depth)),H0=[];for(const s of L){const k=R.of(s)+"|"+depth[s.id];s.sub=slot[k]=(slot[k]??-1)+1}
+  let y0=26;const loops=L.filter(s=>s.repeat&&L.by[s.repeat.from]&&s.repeat.from!==s.id);for(const b of rows){if(L.some(s=>s.repeat&&R.of(s)===b))y0+=46;H0.push(y0);y0+=80*(1+Math.max(0,...L.filter(s=>R.of(s)===b).map(s=>s.sub)))}
+  const svg=document.createElementNS(NS,"svg");box.append(svg);sec.append(box);
+  const paint=()=>{const cw=Math.max(108,(box.clientWidth-116)/Math.max(1,n)),W=n*cw+116,X=s=>58+depth[s.id]*cw,Y=s=>H0[rows.indexOf(R.of(s))]+80*s.sub,by={};svg.replaceChildren();svg.setAttribute("width",W);svg.setAttribute("height",y0);
+    const G={key:key+"m",L,u:U},pick=L.find(s=>s.key===U.pick),far=s=>pick?s!==pick&&!pick.needs.includes(s.id)&&!s.needs.includes(pick.id):U.hi&&U.hi!==s.b,grp=b=>by[b]??=branchGroup(svg,b,G),first={},end={};for(const s of L){first[s.b]??=s;end[s.b]=s}
+    for(const s of L)for(const i of s.needs){const p=L.by[i],a=X(p),b=Y(p),c=X(s),d=Y(s),k=Math.min(cw*.55,(c-a)/2),cross=p.b&&s.b&&p.b!==s.b&&first[s.b]!==s&&end[p.b]!==p,w=first[s.b]===s&&s.b?s.b:p.b||s.b;
+      const D=b===d?`M${a} ${b}H${c}`:first[s.b]===s||!p.b?`M${a} ${b}C${a+k} ${b} ${a+cw-k} ${d} ${a+cw} ${d}H${c}`:`M${a} ${b}H${c-cw}C${c-cw+k} ${b} ${c-k} ${d} ${c} ${d}`;
+      if(cross)sv(svg,"path",{d:D,fill:"none","stroke-width":1.5,"stroke-dasharray":"4 4",class:(pick?s!==pick&&p!==pick:U.hi&&U.hi!==p.b&&U.hi!==s.b)?"off":"",style:"stroke:var(--dim)"});else{const g=grp(w);line(g,D,w,s.maybe&&w===s.b||p.maybe&&w===p.b,20,L);if(pick&&s!==pick&&p!==pick)g.lastChild.previousSibling?.classList.contains("v")?g.lastChild.previousSibling.classList.add("off"):g.lastChild.classList.add("off")}}
+    for(const s of L.filter(s=>s.repeat&&!loops.includes(s))){const a=X(s),y=Y(s),k=arrow(svg,`M${a+8} ${y-12}C${a+34} ${y-52} ${a-34} ${y-52} ${a-9} ${y-19}`,a-7,y-12,-20,s.status==="done"||far(s));sv(k,"text",{x:a,y:y-49}).textContent="↻ "+(round(s.repeat)||"repeats")}
+    for(const s of loops){const p=L.by[s.repeat.from],a=X(s),b=Y(s),c=X(p),d=Y(p),k=arrow(svg,`M${a} ${b-13}C${a} ${b-52} ${c} ${d-52} ${c} ${d-20}`,c,d-12,0,s.status==="done"||far(s));sv(k,"text",{x:(a+c)/2,y:Math.min(b,d)-49}).textContent="↻ "+(round(s.repeat)||"repeats")}
+    if(U.hi&&!pick)for(const b in by)if(b!==U.hi)by[b].classList.add("off");
+    for(const s of L){const g=sv(svg,"g",{class:"st"+(far(s)?" off":""),id:"m-"+s.key,tabindex:0,role:"button","aria-label":`${s.name}, ${left(s)}${you(s)?", needs you":""}`});dot(g,X(s),Y(s),{...s,b:s.b},L);
+      if(U.pick===s.key)sv(g,"circle",{cx:X(s),cy:Y(s),r:15,fill:"none","stroke-width":2,style:"stroke:var(--ink)"});
+      const ls=[""];for(const x of s.name.split(" "))(ls.at(-1)+" "+x).length>Math.min(cw,112)/7.4&&ls.at(-1)?ls.push(x):ls[ls.length-1]=(ls.at(-1)+" "+x).trim();
+      ls.splice(3);if(you(s))ls.push(need(s));ls.forEach((x,i)=>{sv(g,"text",{x:X(s),y:Y(s)+27+i*15,class:s.status+(you(s)?" you":"")}).textContent=x});
+      g.querySelectorAll("[data-s]").forEach(e=>{delete e.dataset.b;delete e.dataset.s});g.onclick=()=>pickStep(U,s);g.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();pickStep(U,s)}}}
+    touch(box,svg,U,L)};
+  paint();
+  const now=L.find(s=>s.status!=="done");box.scrollLeft=U.x??(now?Math.max(0,58+depth[now.id]*108-90):0);legend(sec,L);const put=card(sec,L,U,"m-");box.onscroll=()=>{U.x=box.scrollLeft;put?.()};box.fit=()=>{paint();put?.()};ro.observe(box)}
 function draw(){
   if(!plans)return;const now=Date.now(),main=$("main"),keep=document.activeElement?.id;main.replaceChildren();ro.disconnect();
   if(!plans.length)main.append(el("p","big","Nothing planned"));
   const all=plans.map(p=>[p,derive(p,now)]).filter(x=>x[1].length),fin=L=>L.every(s=>s.status==="done");
   for(const[p,L]of all.sort((a,b)=>fin(a[1])-fin(b[1])||String(a[0].title).localeCompare(b[0].title))){
-    L.forEach((s,i)=>s.key=p.id+"-"+i);
+    L.forEach(s=>s.key=p.id+"-"+s.i);const U=ui[p.id]??={view:"steps"};if(U.hi&&!L.names.includes(U.hi))U.hi=null;
     if(fin(L)&&!open.has(p.id)){const b=el("button","row done"),x=el("section");b.type="button";b.id="s-"+p.id;b.append(el("span","name",p.title),el("span"),el("span","time","Done"));b.onclick=()=>{open.add(p.id);draw()};x.append(b);main.append(x);continue}
     const sec=el("section"),n=k=>L.filter(s=>s.status===k).length,sum=el("p","sum"),no=L.filter(s=>!s.agreed&&s.status!=="done").length;
     sec.append(el("h1","",p.title));const why=p.id+"?why";
     if(p.goal||p.details){const g=el("p","goal",p.goal);if(p.details){const m=el("button","link",open.has(why)?"Less":"More");m.id="b-"+why;m.type="button";m.setAttribute("aria-expanded",open.has(why));m.onclick=()=>{open.has(why)?open.delete(why):open.add(why);draw()};g.append(p.goal?" ":"",m)}sec.append(g);
       if(p.details&&open.has(why))paras(p.details).forEach(x=>sec.append(el("p","goal",x)))}
-    const big=el("p","big",headline(L)),st=Math.min(...L.filter(s=>s.started).map(s=>ms(s.started))),ph=[].concat(p.hours||[]).map(num);
-    if(!fin(L)){const t=[];if(st<now)t.push(now-st<36e5?"started under 1 h ago":Math.round((now-st)/H)+" h so far");if(ph.length)t.push("first estimate "+span(ph[0],Math.max(ph[0],ph[1]||0)));if(t.length)big.append(el("span",""," · "+t.join(" · ")))}
+    const big=el("p","big",headline(L,p,now)),time=el("p","sum"),st=Math.min(...L.filter(s=>s.started).map(s=>ms(s.started))),ph=[].concat(p.hours||[]).map(num);
+    if(!fin(L)){const t=[];if(st<now)t.push(now-st<36e5?"started less than an hour ago":(x=>x+(x===1?" hour":" hours")+" so far")(Math.round((now-st)/H)));if(ph.length)t.push("first estimate "+span(ph[0],Math.max(ph[0],ph[1]||0)));if(t.length)time.append(el("b","","Time: "),t.join(", "))}
     sec.append(big);
-    sum.append([[n("running"),"running"],[n("done"),"done"],[n("planned"),"to go"]].filter(x=>x[0]).map(x=>x.join(" ")).join(" · "));
-    const stuck=L.filter(s=>s.status==="stuck"&&!s.question).length,asks=L.filter(s=>s.question&&s.status!=="done");if(stuck)sum.append(" · ",el("span","warn",stuck+" stuck"));if(no)sum.append(" · ",el("span","warn",no+(no===1?" needs":" need")+" your OK"));
-    const G=lanes(L),box=el("div","steps");box.G=G;box.style.paddingLeft=G.n*20+6+"px";box.append(document.createElementNS("http://www.w3.org/2000/svg","svg"));
-    L.forEach(s=>row(s,box,draw));sec.append(sum);if(asks.length){const a=el("div","ask");a.append(el("b","","Needs your input"));asks.forEach(s=>{const d=el("div","",s.name+": "+s.question);a.append(d)});sec.append(a)}sec.append(box);main.append(sec);rail(box,G);ro.observe(box)}
+    sum.append([[n("running"),"running"],[n("done"),"done"],[n("planned"),"to go"]].filter(x=>x[0]).map(x=>x.join(" ")).join(", "));sum.classList.add("last");sum.prepend(el("b","","Steps: "));
+    const stuck=L.filter(s=>s.status==="stuck"&&!s.question).length,asks=L.filter(s=>s.question&&s.status!=="done");const held=L.filter(s=>s.question&&s.status!=="done").length;if(held)sum.append(", ",el("span","warn",held+(held===1?" input needed":" inputs needed")));if(stuck)sum.append(", ",el("span","warn",stuck+" stuck"));if(no)sum.append(", ",el("span","warn",no+(no===1?" approval needed":" approvals needed")));
+if(time.childNodes.length)sec.append(time);sec.append(sum);if(asks.length){const a=el("div","ask");a.append(el("b","","Input needed"));asks.forEach(s=>{const d=el("div","",s.name+": "+s.question);a.append(d)});sec.append(a)}main.append(sec);
+    const tools=el("div","tools"),btn=(t,f,c="link")=>{const b=el("button",c,t);b.type="button";b.id="b-"+p.id+t;b.onclick=f;return b};
+    const full=L.length>1;if(!full)U.view="steps";
+    if(full){const v=el("div","views");for(const[k,t]of[["steps","Steps"],["timeline","Gantt"],["map","Flow"]]){const b=btn(t,()=>{U.view=k;draw()},"");b.setAttribute("aria-pressed",U.view===k);v.append(b)}tools.append(v)}
+    if(U.view==="steps"){const shut=L.filter(s=>!open.has(s.key));const at=full?tools:sum,gap=()=>full||at.append(" · ");if(shut.length)gap(),at.append(btn("Expand all",()=>{L.forEach(s=>open.add(s.key));draw()}));if(shut.length<L.length)gap(),at.append(btn("Collapse all",()=>{L.forEach(s=>open.delete(s.key));draw()}))}
+    if(full)sec.append(tools);
+    if(U.hi){const S=L.filter(s=>s.b===U.hi),h=el("div","pickd"),b=el("b"),c=el("span","sw"),dn=S.filter(s=>s.status==="done").length;c.style.setProperty("--c",L.color(U.hi));b.append(c,U.hi);
+      h.append(b,el("span","",`${dn} of ${S.length} done`+(dn<S.length?` · likely done ${day(Math.max(...S.map(s=>s.end)))}`:"")+(S[0].maybe?`, only if we choose ${S[0].if}`:"")),btn(U.only?"Show the rest":"Hide the rest",()=>{U.only=!U.only;draw()}),btn("Back to all branches",()=>select(U,U.hi)));if(U.view==="map")h.children[2].remove();sec.append(h)}
+    U.view==="timeline"?timeline(sec,L,U,p.id,now):U.view==="map"?map(sec,L,U,p.id):steps(sec,L,U,p.id)}
   const S=all.flatMap(x=>x[1]),last=Math.max(...plans.map(x=>ms(x.updated))),m=Math.round((now-last)/6e4),old=m>=180&&S.some(s=>s.status==="running");
   $("foot").replaceChildren(el("span",old?"warn":"",last>0?`Updated ${m<1?"just now":m<60?m+" min ago":m<2880?Math.round(m/60)+" h ago":Math.round(m/1440)+" days ago"}`:""),S.some(s=>s.status==="running"&&!s.total)?". Striped bar: expected progress, from the clock.":"");
   if(keep)$(keep)?.focus()}
@@ -128,6 +289,7 @@ const fail=t=>{if(!plans)$("main").replaceChildren(el("p","",t))};
     catch{clearTimeout(timer);fail(window.claude?"Sign in to Claude to see the live status.":"Couldn't load plans.json. It should be next to this page, on a web server.")}};
   load();setInterval(load,15e3)})();
 setInterval(draw,3e4);
+addEventListener("keydown",e=>{if(e.key==="Escape")for(const U of Object.values(ui))if(U.pick){U.pick=null;draw()}else if(U.hi)select(U,U.hi)});
 document.fonts?.ready.then(draw);
 }
 </script></body></html>
