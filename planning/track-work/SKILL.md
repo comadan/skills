@@ -1,0 +1,125 @@
+---
+name: track-work
+description: Keeps a live page of a plan's steps, showing what the user agreed to, progress, time left, and questions for the user. The coordinating agent updates the page as subagents report back. Use whenever work has multiple steps that might take a while to finish, or when the user asks for the plan or status of that work. Not for a quick task.
+---
+
+# Track work
+
+## How it works
+
+The user follows the work on a web page called "Plan and progress". It shows the plan's steps, what's done, what's running, how much time is left, and any question for the user. The goal is for the user to understand the status in a few seconds.
+
+The plan is saved as JSON, separately from the page. The page loads the plan, draws it, and shows any change by itself. To update the status, change the plan's JSON and save it. One page can show several plans.
+
+The plan is saved in one of two places:
+
+- **Claude artifact:** in the artifact's database, on claude.ai's servers. The coordinator changes it with the artifact tools.
+- **Anywhere else:** in a file called `plans.json`, next to the page. The coordinator edits the file.
+
+The coordinator of the work makes every update, so two agents can't overwrite each other. Subagents tell the coordinator when they start, finish or get stuck, and how far along they are. An agent working alone is its own coordinator.
+
+```mermaid
+flowchart LR
+  S[Subagents] -->|report progress| C[Coordinator]
+  C -->|saves and updates the plan| P[Page]
+  P -->|shows status and questions| U[User]
+  U -->|answers| C
+```
+
+## What's in a plan
+
+A plan has:
+
+- **Title:** a short name for the work
+- **Goal:** what we'll have when it's done
+- **Hours:** the first estimate for the whole plan, which stays the same so the user can see if the work is running late
+- **Updated:** when the plan was last saved
+- **Steps:** the work, in order
+
+Each step has:
+
+- **Name:** a few words that say what gets done
+- **Status:** planned, running, stuck or done
+- **Agreed:** whether the user said yes to this step
+- **After:** the earlier steps that have to finish first
+- **Hours:** the shortest and longest time the whole step should take
+- **Started:** when work on it began
+
+A step can also have:
+
+- **Progress:** a count, like "312 of 750 rounds"
+- **Question:** something the user needs to decide
+- **Details:** anything else worth knowing, which the page shows when the user clicks the step
+
+Here's a plan with two steps:
+
+```json
+{
+  "title": "Local model tuning",
+  "goal": "Find out which of the three groups writes the best prompt.",
+  "hours": [40, 48],
+  "updated": "2026-01-31T15:00:00Z",
+  "steps": [
+    {
+      "name": "Tune the prompts",
+      "status": "running",
+      "agreed": true,
+      "after": [],
+      "hours": [40, 50],
+      "started": "2026-01-30T21:00:00Z",
+      "progress": "312 of 750 rounds",
+      "details": "3 groups of 5 runs. Keep the laptop plugged in."
+    },
+    {
+      "name": "Compare the groups",
+      "status": "planned",
+      "agreed": false,
+      "after": ["Tune the prompts"],
+      "hours": [1, 2],
+      "question": "Should I include the runs that stopped early?"
+    }
+  ]
+}
+```
+
+The page works out the progress bars and the likely finish from the hours, start times and counts of the steps. Without a count, the bar shows how far along the step should be by now.
+
+## Procedure
+
+### 1. Set up the page
+
+Use the user's "Plan and progress" page if they have one. Otherwise, set one up from [assets/page.html](assets/page.html) ([copy on GitHub](https://raw.githubusercontent.com/comadan/skills/main/planning/track-work/assets/page.html)):
+
+- **Claude artifact:** publish the page, then turn on its database with these rules, so that anyone who can open the page can read the plan and only the owner can change it: `{"db": {"rules": [{"path": "plans", "read": "view", "write": "owner"}]}}`
+- **Anywhere else:** put the page and `plans.json` in one folder, and serve the folder with any web server, like `python3 -m http.server --bind 127.0.0.1`.
+
+### 2. Add the plan
+
+Break the work into the steps the user would ask about, and put smaller tasks in the details. Give the plan a short name, fill in the template in [assets/plans.json](assets/plans.json), and save it.
+
+- **Claude artifact:** save it in the database as `plans/<short-name>`.
+- **Anywhere else:** add it to `plans.json` under its short name: `{"<short-name>": <plan>}`.
+
+### 3. Agree on the plan
+
+Give the user the link to the page. Ask what they'd change and which steps they agree to, then update the plan with their answers.
+
+### 4. Keep it up to date
+
+Ask each subagent to report when it starts, finishes or gets stuck, and to include a count if it has one.
+
+For a long-running process, get the count from its logs or output files.
+
+After each report, read the saved plan, change the steps that moved, set `updated` to the current time in UTC, and save it. If a step will finish outside its hours, change the hours too.
+
+### 5. Ask for feedback
+
+When the user needs to decide something, add the question to its step and also ask in the conversation, because the page doesn't send notifications. When they answer, remove the question and update the step.
+
+When a step is done, tell the user what came out of it and ask whether the rest of the plan still makes sense. On a Claude artifact, the user can also comment on the page, so check for comments before each update.
+
+## Cautions
+
+- **Keep the plan up to date.** Update it whenever the work, a step or its status changes, and at least every few hours while a step is running.
+- **Mark a step as agreed only after the user says yes to it.** If you add a step later, it starts as not agreed.
+- **Check every plan on the page before you share it.** Everyone with access sees all of them.
