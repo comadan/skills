@@ -1,6 +1,6 @@
 ---
 name: track-work
-description: Keeps a live page of a plan's steps, showing what the user agreed to, progress, time left, and questions for the user. The coordinating agent updates the page as subagents report back. Use when the user wants the plan or status of work with several steps, or when work on a tracked plan moves forward. Not for a quick task.
+description: Keeps a live page of a plan's steps, showing what the user agreed to, progress, time left, and questions for the user. The coordinating agent updates the page as subagents report back. Use whenever work has multiple steps that might take a while to finish, or when the user asks for the plan or status of that work. Not for a quick task.
 ---
 
 # Track work
