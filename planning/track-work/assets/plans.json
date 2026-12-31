@@ -1,0 +1,24 @@
+{
+  "short-name": {
+    "title": "Name of the work",
+    "goal": "What we'll have when it's done.",
+    "hours": [2, 5],
+    "updated": "2026-01-31T09:00:00Z",
+    "steps": [
+      {
+        "name": "First step",
+        "status": "planned",
+        "agreed": false,
+        "after": [],
+        "hours": [1, 2]
+      },
+      {
+        "name": "Second step",
+        "status": "planned",
+        "agreed": false,
+        "after": ["First step"],
+        "hours": [1, 3]
+      }
+    ]
+  }
+}

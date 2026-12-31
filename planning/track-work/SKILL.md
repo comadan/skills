@@ -95,7 +95,7 @@ Use the user's "Plan and progress" page if they have one. Otherwise, set one up 
 
 ### 2. Add the plan
 
-Break the work into the steps the user would ask about, and put smaller tasks in the details. Give the plan a short name and save it in the format above.
+Break the work into the steps the user would ask about, and put smaller tasks in the details. Give the plan a short name, fill in the template in [assets/plans.json](assets/plans.json), and save it.
 
 - **Claude artifact:** save it in the database as `plans/<short-name>`.
 - **Anywhere else:** add it to `plans.json` under its short name: `{"<short-name>": <plan>}`.
