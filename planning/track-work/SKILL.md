@@ -9,7 +9,7 @@ description: Keeps a live page of a plan's steps, showing what the user agreed t
 
 The user follows the work on a web page called "Plan and progress". It shows the plan's steps, what's done, what's running, how much time is left, and any question for the user. The goal is for the user to understand the status in a few seconds.
 
-The plan is saved as JSON, separately from the page. The page loads the plan, draws it, and shows any change by itself. To update the status, save the plan again. One page can show several plans.
+The plan is saved as JSON, separately from the page. The page loads the plan, draws it, and shows any change by itself. To update the status, change the plan's JSON and save it. One page can show several plans.
 
 The plan is saved in one of two places:
 
