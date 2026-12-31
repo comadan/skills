@@ -61,14 +61,13 @@ After the first draft, step back and ask what you and the user have not thought 
 
 ### 5. Edit it down
 
-Reread the draft one sentence at a time and cut any that repeats another, is unnecessary, or that the agent would follow without being told. Then check that the skill is:
+Reread the draft one sentence at a time and cut any that repeats another or is unnecessary. Then check that the skill is:
 
 - **Understandable in one read**: if it has its own terms, data, or moving parts, it starts with a short overview of how it works. Each instruction makes sense on its own or from what came before it.
 - **Simple in design**: many exceptions, limits, or fields usually mean the design is too complicated. Simplify the design, not only the wording.
-- **Open-ended**: describe the approach, not the solution, and let the agent work out the rest.
+- **Open-ended**: exclude details that an agent can work out. Prefer general approaches to detailed solutions.
 - **Concrete**: replace vague advice with something the agent can act on, or cut it.
 - **Plainly worded**: combine sentences that can be one simple sentence.
-- **Working**: follow each step as written, using the files that come with the skill, and check the result.
 
 Do this again after each revision.
 
