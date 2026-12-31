@@ -119,7 +119,9 @@ function draw(){
 const fail=t=>{if(!plans)$("main").replaceChildren(el("p","",t))};
 (async()=>{
   const timer=setTimeout(()=>fail("Still can't reach the saved status. Reload to try again."),1e4);
-  const show=list=>{clearTimeout(timer);plans=list;draw()},db=await window.claude?.use?.("db");
+  // A plan can be saved as is, or inside {"short-name": plan} like the template.
+  const unwrap=p=>p.steps?.length?[p]:Object.entries(p).filter(([,x])=>x?.steps?.length).map(([k,x])=>({...x,id:p.id+"-"+k}));
+  const show=list=>{clearTimeout(timer);plans=list.flatMap(unwrap);draw()},db=await window.claude?.use?.("db");
   if(db)return db.collection("plans").onSnapshot(q=>show(q.docs.map(d=>({...d.data(),id:d.id}))),()=>fail("Couldn't load the status. Reload to try again."));
   // Outside Claude: read plans.json next to this page, as {"short-name": plan}.
   const load=async()=>{try{const r=await fetch("plans.json",{cache:"no-store"});if(!r.ok)throw 0;show(Object.entries(await r.json()).map(([id,p])=>({...p,id})))}
