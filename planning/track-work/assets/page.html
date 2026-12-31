@@ -15,6 +15,7 @@ h1{font-size:clamp(24px,4vw,30px);line-height:1.15;font-weight:600;letter-spacin
 .big{font-size:18px;font-weight:500;margin:0 0 2px}
 .goal{margin:0 0 10px;color:var(--dim);max-width:68ch}.link{border:0;background:none;padding:4px 0;font:inherit;font-weight:500;color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}.link:focus-visible{outline:2px solid var(--ink)}.big span{font-size:16px;font-weight:400;color:var(--dim)}
 .sum{margin:0;color:var(--dim)}.sum b{font-weight:500;color:var(--ink)}.sum.last{margin-bottom:18px}
+.needs{border:1.5px solid var(--hot);border-radius:8px;background:none;color:var(--hottext);font:inherit;font-size:15px;font-weight:500;padding:6px 12px;cursor:pointer}.needs:hover,.needs[aria-pressed=true]{background:color-mix(in srgb,var(--hot) 14%,var(--bg))}.needs:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .ask{background:color-mix(in srgb,var(--hot) 9%,var(--bg));border-radius:10px;padding:12px 16px;margin:0 0 18px}.ask b{display:block;font-weight:600;color:var(--hottext)}.ask div{margin-top:4px}.ask a{color:inherit;font-weight:600}
 .steps{position:relative}.steps>svg{position:absolute;left:0;top:0;height:100%;overflow:visible;pointer-events:none}
 .row{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) 148px;gap:4px 18px;align-items:center;width:100%;min-height:56px;padding:6px 8px;margin:0;border:0;border-radius:8px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
@@ -73,12 +74,15 @@ function derive(plan,now,pick={}){
     s.a=a;s.b1=b}
   while(wait.length){
     let ok=wait.filter(s=>s.needs.every(i=>m[i]));if(!ok.length){ok=[wait[0]];ok[0].needs=ok[0].needs.filter(i=>m[i])}
-    for(const s of ok){const p=s.needs.map(i=>m[i]);s.e0=s.a*H+Math.max(now,...p.map(x=>x.e0));s.e1=s.b1*H+Math.max(now,...p.map(x=>x.e1));s.own=Math.max(now,(s.e0+s.e1)/2);s.loops=[];
-      const q=s.repeat;if(q){const body=[],seen=i=>{const x=i===s.id?s:m[i];if(x&&!body.includes(x)&&(i===q.from||i===s.id||reach(x,q.from))){body.push(x);if(i!==q.from)x.needs.forEach(seen)}},reach=(x,to)=>x.id===to||x.needs.some(n=>m[n]&&reach(m[n],to));seen(s.id);if(body.length>1)body.forEach(x=>x.loops.push("loop:"+s.id));if(s.status!=="done"){s.more=Math.max(0,(q.max||(q.round||1)+1)-(q.round||1));s.e1+=s.more*H*(q.from&&m[q.from]?body.reduce((t,x)=>t+x.high,0):s.high)}}
+    for(const s of ok){const p=s.needs.map(i=>m[i]);s.e0=s.a*H+Math.max(now,...p.map(x=>x.e0));s.e1=s.b1*H+Math.max(now,...p.map(x=>x.e1));s.own=Math.max(now,(s.e0+s.e1)/2);s.sets=[];
+      const q=s.repeat;if(q){const body=[],seen=i=>{const x=i===s.id?s:m[i];if(x&&!body.includes(x)&&(i===q.from||i===s.id||reach(x,q.from))){body.push(x);if(i!==q.from)x.needs.forEach(seen)}},reach=(x,to)=>x.id===to||x.needs.some(n=>m[n]&&reach(m[n],to));seen(s.id);s.body=body;if(s.status!=="done"){s.more=Math.max(0,(q.max||(q.round||1)+1)-(q.round||1));s.e1+=s.more*H*(q.from&&m[q.from]?body.reduce((t,x)=>t+x.high*(x.reps||1),0):s.high)}}
       s.at=s.started&&s.status!=="planned"?ms(s.started):s.status==="done"?Math.max(0,...p.map(x=>x.at)):Math.max(now,...p.map(x=>(x.e0+x.e1)/2))}
-    const s=ok.sort((x,y)=>(y.status==="done")-(x.status==="done")||x.at-y.at||x.i-y.i)[0];m[s.id]=s;list.push(s);wait.splice(wait.indexOf(s),1)}
+    const s=ok.sort((x,y)=>(y.status==="done")-(x.status==="done")||x.at-y.at||x.i-y.i)[0];m[s.id]=s;list.push(s);for(const x of s.body||[]){x.reps=(x.reps||1)*(s.repeat.max||2);if(s.body.length>1)x.sets.push("loop:"+s.id)}wait.splice(wait.indexOf(s),1)}
   list.by=m;list.names=[...new Set(src.map(s=>s.branch).filter(b=>b&&list.some(s=>s.b===b)))];
   const all=[...new Set(src.map(s=>s.branch).filter(Boolean))];list.color=b=>b?`var(--b${Math.min(6,all.indexOf(b))})`:"var(--line)";
+  // For steps without a named branch, a line is a run of steps up to where it splits or joins another.
+  {const named=list.names.length,kids=s=>list.filter(x=>x.needs.includes(s.id)),key={};for(const s of list)if(!s.b){const p=s.needs.length===1&&m[s.needs[0]];key[s.id]=p&&!p.b&&kids(p).length===1?key[p.id]:"line:"+s.id}
+    if(named||new Set(Object.values(key)).size>1)for(const s of list)if(!s.b){s.line=key[s.id];s.sets.push(s.line);s.out=kids(s).length===1}}
   for(const s of list)s.end=s.finished&&s.status==="done"?ms(s.finished):s.status==="done"?Math.min(now,s.at+(s.low+s.high)/2*H,...list.filter(x=>x.needs.includes(s.id)&&x.status!=="planned").map(x=>x.at)):Math.max(now,(s.e0+s.e1)/2);
   return list}
 // What needs the person now: a question to answer or a step to agree to.
@@ -87,8 +91,9 @@ const round=p=>p.round?`round ${p.round}${p.max?" of up to "+p.max:""}`:"";
 const loop=s=>{const p=s.repeat;return p?`${p.from&&p.from!==s.id?"Back to "+p.from:"Repeats"}${p.until?" until "+p.until:""}`:""};
 const turns=s=>{const p=s.repeat,u=p.until?"until "+p.until:"",n=round(p);return n?n[0].toUpperCase()+n.slice(1)+(u?", "+u:""):"Repeats"+(u?" "+u:"")};
 const need=s=>s.question?"input needed":"approval needed";
-// What is selected is a branch, or a loop written as "loop:" and its last step.
-const hit=(s,hi)=>!hi||s.b===hi||s.loops.includes(hi),isLoop=hi=>!!hi?.startsWith("loop:"),title=(L,hi)=>isLoop(hi)?"↻ "+turns(L.by[hi.slice(5)]):hi;
+// What is selected is a branch, a loop ("loop:" and its last step) an unnamed line ("line:" and its first step), or every step that needs the person ("you:").
+const hit=(s,hi)=>!hi||hi==="you:"&&you(s)||s.b===hi||s.sets.includes(hi),isSet=hi=>/^(loop|line|you):/.test(hi||""),edge=(p,s)=>p.out?p.line:s.line;
+const title=(L,hi)=>{if(!isSet(hi))return hi;if(hi==="you:")return "Action needed";if(hi.startsWith("loop:"))return "↻ "+turns(L.by[hi.slice(5)]);const S=L.filter(s=>hit(s,hi));return S[0].name+(S.length>2?" → …":"")+(S.length>1?" → "+S.at(-1).name:"")};
 const you=s=>s.status!=="done"&&(!!s.question||!s.agreed);
 const waits=(s,L)=>s.needs.map(i=>L.by[i]).filter(p=>p.status!=="done");
 const names=S=>{const n=S.map(s=>s.name);return n.length>3?`${n.slice(0,2).join(", ")} and ${n.length-2} more`:n.join(", ").replace(/, ([^,]*)$/," and $1")};
@@ -118,33 +123,36 @@ function lanes(L){
     used.push([l,r-.5,Math.max(r+.4,last-.1),s.id]);at[s.id]={r,l,s}});
   return {at,edges,n:1+Math.max(0,...Object.values(at).map(x=>x.l))}}
 function branchLanes(L){
-  const at={},edges=[],used=[],row={},of={"":0};L.forEach((s,r)=>row[s.id]=r);
-  const ends=b=>{const S=L.filter(s=>s.b===b);return[S[0],S.at(-1)]},drawn=(p,s)=>p.b===s.b||ends(s.b)[0]===s||ends(p.b)[1]===p||!p.b||!s.b;
-  for(const b of L.names){const S=L.filter(s=>s.b===b),R=S.flatMap(s=>[row[s.id],...s.needs.filter(i=>i in row&&drawn(L[row[i]],s)).map(i=>row[i]),...L.filter(x=>x.needs.includes(s.id)&&drawn(s,x)).map(x=>row[x.id])]),a=Math.min(...R),z=Math.max(...R);
-    let l=1;while(used.some(u=>u[0]===l&&u[1]<z&&u[2]>a))l++;used.push([l,a,z]);of[b]=l}
-  L.forEach((s,r)=>{at[s.id]={r,l:of[s.b],s};for(const i of s.needs){const p=at[i];if(!p||!drawn(p.s,s))continue;
+  const at={},edges=[],used=[],row={},of={},k=s=>s.b||s.line;L.forEach((s,r)=>row[s.id]=r);
+  const ends=b=>{const S=L.filter(s=>s.b===b);return[S[0],S.at(-1)]},starts=s=>s.b&&ends(s.b)[0]===s,drawn=(p,s)=>p.b===s.b||starts(s)||ends(p.b)[1]===p||!p.b||!s.b;
+  // Steps without a branch use the first free lane. Named branches start from the second one.
+  for(const b of new Set([...L.filter(s=>!s.b).map(k),...L.names])){const S=L.filter(s=>k(s)===b),named=L.names.includes(b),R=S.flatMap(s=>[row[s.id],...named?s.needs.filter(i=>i in row&&drawn(L[row[i]],s)).map(i=>row[i]):[],...L.filter(x=>x.needs.includes(s.id)&&drawn(s,x)&&(named||!starts(x))).map(x=>row[x.id])]),a=Math.min(...R),z=Math.max(...R);
+    let l=+named;while(used.some(u=>u[0]===l&&u[1]<z&&u[2]>a))l++;used.push([l,a,z]);of[b]=l}
+  L.forEach((s,r)=>{at[s.id]={r,l:of[k(s)],s};for(const i of s.needs){const p=at[i];if(!p||!drawn(p.s,s))continue;
     // A line leaves its parent at once when a branch starts, and joins at the end when a branch finishes.
-    edges.push([p,at[s.id],!(s.b&&ends(s.b)[0]===s)])}});
+    edges.push([p,at[s.id],!starts(s)])}});
   return{at,edges,n:1+Math.max(...Object.values(of))}}
 function rail(box,G){
   const svg=box.querySelector("svg"),w=G.w,X=l=>10+l*w,L=G.L,U=G.u;
   const ys=[...box.querySelectorAll(".row")].map(r=>{const n=r.querySelector(".name").getBoundingClientRect();return r.offsetTop+n.top-r.getBoundingClientRect().top+Math.min(n.height,26)/2});
-  svg.replaceChildren();svg.setAttribute("width",(G.n+1)*w);const by={},lp=isLoop(U.hi),off=b=>U.hi&&!lp&&b!==U.hi;
+  svg.replaceChildren();svg.setAttribute("width",(G.n+1)*w+G.deep);const by={},lp=isSet(U.hi),off=b=>U.hi&&!lp&&b!==U.hi;
   const grp=b=>by[b]??=branchGroup(svg,b,G);
-  for(const[p,c,own]of G.edges){const x=X(p.l),y=ys[p.r],u=X(c.l),v=ys[c.r],k=Math.min(26,(v-y)/2),b=c.s.b&&!own?c.s.b:p.s.b||c.s.b;
+  for(const[p,c,own]of G.edges){const x=X(p.l),y=ys[p.r],u=X(c.l),v=ys[c.r],k=Math.min(26,(v-y)/2),b=c.s.b&&!own?c.s.b:p.s.b||c.s.b,g=grp(b||edge(p.s,c.s)||"");
     const d=x===u?`M${x} ${y}V${v}`:own?`M${x} ${y}V${v-k}C${x} ${v-k/3} ${u} ${v-k*.7} ${u} ${v}`:`M${x} ${y}C${x} ${y+k*.7} ${u} ${y+k/3} ${u} ${y+k}V${v}`;
-    line(grp(b),d,b,p.s.maybe&&b===p.s.b||c.s.maybe&&b===c.s.b,w,L);if(lp&&!(hit(p.s,U.hi)&&hit(c.s,U.hi)))fade(grp(b))}
-  for(const s of G.loops||[]){const a=G.at[s.id],z=G.at[s.repeat.from],x=X(G.n)+2,p=ys[a.r],q=ys[z.r];arrow(svg,`M${X(a.l)+11} ${p}H${x-8}Q${x} ${p} ${x} ${p-8}V${q+8}Q${x} ${q} ${x-8} ${q}H${X(z.l)+15}`,X(z.l)+13,q,-90,s,G)}
+    line(g,d,b,p.s.maybe&&b===p.s.b||c.s.maybe&&b===c.s.b,w,L);if(lp&&g.dataset.b!==U.hi&&!(hit(p.s,U.hi)&&hit(c.s,U.hi)))fade(g)}
+  for(const[s,n]of G.loops||[]){const a=G.at[s.id],z=G.at[s.repeat.from],x=X(G.n)+2+n*11,p=ys[a.r],q=ys[z.r]+n*7;arrow(svg,`M${X(a.l)+11} ${p}H${x-8}Q${x} ${p} ${x} ${p-8}V${q+8}Q${x} ${q} ${x-8} ${q}H${X(z.l)+15}`,X(z.l)+13,q,-90,s,G)}
   for(const b in by)if(off(b))by[b].classList.add("off");if(by[U.hi])svg.append(by[U.hi]);
   for(const{r,l,s}of Object.values(G.at)){let g=svg;if(!hit(s,U.hi)){sv(svg,"circle",{cx:X(l),cy:ys[r],r:7,style:"fill:var(--bg)"});g=sv(svg,"g",{class:"off"})}dot(g,X(l),ys[r],s,L)}
   touch(box,svg,U,L)}
 const NS="http://www.w3.org/2000/svg",sv=(p,t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p.append(e);return e};
-function branchGroup(svg,b,G){return b?sv(svg,"g",{"data-b":b,id:`g-${G.key}-${G.L.names.indexOf(b)}`,tabindex:0,role:"button","aria-label":b+" branch","aria-pressed":G.u.hi===b}):sv(svg,"g",{})}
+function branchGroup(svg,b,G){return b?sv(svg,"g",{"data-b":b,id:`g-${G.key}-${isSet(b)?b:G.L.names.indexOf(b)}`,tabindex:0,role:"button","aria-label":title(G.L,b)+(isSet(b)?"":" branch"),"aria-pressed":G.u.hi===b}):sv(svg,"g",{})}
+// Loops that overlap sit side by side, with the inner one closest.
+const nest=(S,at)=>{const out=[];return S.map(s=>[s,...[at(s),at(s.repeat.from)].sort((a,b)=>a-b)]).sort((a,b)=>a[2]-a[1]-b[2]+b[1]).map(([s,a,z])=>{let n=0;for(const o of out)if(o[0]<=z&&o[1]>=a)n=Math.max(n,o[2]+1);out.push([a,z,n]);return[s,n]})};
 // A loop is a dashed arrow back to its first step. A loop with more than one step can be selected.
 const fade=g=>[...g.querySelectorAll(".v")].at(-1).classList.add("off");
-function arrow(g,d,x,y,turn,s,G,dim){const id="loop:"+s.id,on=s.loops.includes(id),hi=G.u.hi,k=sv(g,"g",{class:"lp"+(hi===id?"":dim||s.status==="done"||!hit(s,hi)||isLoop(hi)?" off":""),...on&&{"data-b":id,id:`g-${G.key}-loop-${s.i}`,tabindex:0,role:"button","aria-label":title(G.L,id).slice(2)+", loop","aria-pressed":hi===id}});
+function arrow(g,d,x,y,turn,s,G,dim){const id="loop:"+s.id,on=s.sets.includes(id),hi=G.u.hi,k=sv(g,"g",{class:"lp"+(hi===id?"":dim||s.status==="done"||!(s.body||[s]).every(x=>hit(x,hi))?" off":""),...on&&{"data-b":id,id:`g-${G.key}-loop-${s.i}`,tabindex:0,role:"button","aria-label":title(G.L,id).slice(2)+", loop","aria-pressed":hi===id}});
   sv(k,"path",{d,class:"v",fill:"none","stroke-width":2,"stroke-dasharray":"5 4",style:"stroke:var(--ink)"});sv(k,"path",{d:"M0 0l-5 -8h10z",transform:`translate(${x} ${y}) rotate(${-turn})`,style:"fill:var(--ink)"});if(on)sv(k,"path",{d,class:"hit","stroke-width":20});return k}
-function line(g,d,b,maybe,hit,L){sv(g,"path",{d,class:"v",fill:"none","stroke-width":b?3.5:2.5,"stroke-linecap":"round","stroke-dasharray":maybe?"1 7":"",style:`stroke:${L.color(b)}`});if(b)sv(g,"path",{d,class:"hit","stroke-width":Math.min(20,hit)})}
+function line(g,d,b,maybe,hit,L){sv(g,"path",{d,class:"v",fill:"none","stroke-width":b?3.5:2.5,"stroke-linecap":"round","stroke-dasharray":maybe?"1 7":"",style:`stroke:${!b&&g.getAttribute("aria-pressed")==="true"?"var(--ink)":L.color(b)}`});if(g.dataset.b)sv(g,"path",{d,class:"hit","stroke-width":Math.min(20,hit)})}
 function dot(svg,x,y,s,L){
   const on=s.status==="running",dn=s.status==="done",bad=s.status==="stuck"||you(s),b={...s.b&&{"data-b":s.b},"data-s":s.key},c=L.color(s.b);
   if(you(s))sv(svg,"ellipse",{cx:x,cy:y,rx:17,ry:17,style:"fill:color-mix(in srgb,var(--hot) 24%,var(--bg));pointer-events:none"});
@@ -160,8 +168,10 @@ function touch(box,svg,U,L){
   svg.onclick=e=>{const b=find(e),s=e.target.dataset.s;if(s)$("s-"+s).click();else if(b)select(U,b)};
   svg.onfocusin=e=>{const b=find(e),r=box.getBoundingClientRect(),q=e.target.getBoundingClientRect();if(b&&e.target.matches(":focus-visible"))show(b,q.right-r.left,q.top-r.top+20)};svg.onfocusout=clear;
   svg.onkeydown=e=>{const b=find(e);if(b&&(e.key==="Enter"||e.key===" ")){e.preventDefault();select(U,b)}}}
-function select(U,b){
+function select(U,b,L){
   const was=Object.fromEntries([...document.querySelectorAll(".row[id]")].map(r=>[r.id,r.getBoundingClientRect().top]));
+  // The steps that need the person open while they are highlighted.
+  U.shown?.forEach(k=>open.delete(k));U.shown=null;if(b==="you:"&&U.hi!==b)(U.shown=L.filter(s=>you(s)&&!open.has(s.key)).map(s=>s.key)).forEach(k=>open.add(k));
   U.hi=U.hi===b?null:b;U.only=false;U.pick=null;draw();
   if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;
   for(const r of document.querySelectorAll(".row[id]")){const d=was[r.id]-r.getBoundingClientRect().top;if(d)r.animate([{transform:`translateY(${d}px)`},{transform:"none"}],{duration:320,easing:"cubic-bezier(.2,.8,.2,1)"})}}
@@ -184,7 +194,7 @@ function row(s,box,L,U){
 const left=s=>s.status==="done"?"Done":s.options?"Decision":s.late?plain(s.over)+" over":s.status==="running"?span(s.a,s.b1)+" left":span(s.a,s.b1);
 const plain=x=>x<1?Math.max(5,Math.round(x*12)*5)+" min":(n=>n+(n===1?" hour":" hours"))(Math.round(x));
 function more(s,L,U){
-  const d=el("div","more"),w=waits(s,L);paras(s.details).forEach(x=>d.append(el("p","",x)));
+  const d=el("div","more"),w=waits(s,L);if(s.question&&s.status!=="done")d.append(el("p","",s.question));paras(s.details).forEach(x=>d.append(el("p","",x)));
   if(!s.agreed&&s.status==="planned")d.append(el("p","","We won’t start this step until you approve it. You can answer in the chat, or comment here if you’d change something."));
   if(w.length)d.append(el("p","",`Waits for ${names(w)}.`));
   if(s.repeat)d.append(el("p","",`↻ ${loop(s)}.${s.repeat.round&&s.status!=="done"?` This is ${round(s.repeat)}.`:""}`));
@@ -193,8 +203,8 @@ function more(s,L,U){
   return d}
 // Views: the list of steps, a timeline and a map.
 function steps(sec,L,U,key){
-  const list=(S,cls)=>{const M=Object.assign([...S],{names:L.names.filter(b=>S.some(s=>s.b===b)),color:L.color,by:L.by}),G=lanes(M),box=el("div","steps "+cls);if(U.only&&!isLoop(U.hi)){for(const a of Object.values(G.at))a.l=0;G.n=1}
-    Object.assign(G,{L:M,u:U,key:key+cls,w:innerWidth<600?Math.min(18,96/G.n):20});box.G=G;G.loops=M.filter(s=>s.repeat&&s.repeat.from!==s.id&&G.at[s.repeat.from]);box.style.paddingLeft=(G.n+(G.loops.length?1:0))*G.w+6+"px";box.append(document.createElementNS(NS,"svg"));S.forEach(s=>{row(s,box,L,U);if(!hit(s,U.hi))box.lastChild.classList.add("off")});sec.append(box);rail(box,G);ro.observe(box)};
+  const list=(S,cls)=>{const M=Object.assign([...S],{names:L.names.filter(b=>S.some(s=>s.b===b)),color:L.color,by:L.by}),G=lanes(M),box=el("div","steps "+cls);if(U.only&&!isSet(U.hi)){for(const a of Object.values(G.at))a.l=0;G.n=1}
+    Object.assign(G,{L:M,u:U,key:key+cls,w:innerWidth<600?Math.min(18,96/G.n):20});box.G=G;G.loops=nest(M.filter(s=>s.repeat&&s.repeat.from!==s.id&&G.at[s.repeat.from]),i=>G.at[i.id||i].r);G.deep=11*Math.max(0,...G.loops.map(x=>x[1]));box.style.paddingLeft=(G.n+(G.loops.length?1:0))*G.w+G.deep+6+"px";box.append(document.createElementNS(NS,"svg"));S.forEach(s=>{row(s,box,L,U);if(!hit(s,U.hi))box.lastChild.classList.add("off")});sec.append(box);rail(box,G);ro.observe(box)};
   if(!U.hi||U.only)return list(L.filter(s=>hit(s,U.hi)),"");
   // The branch moves up as far as it can, but its steps stay below the ones they wait for.
   const up=new Set(),lift=s=>{if(!up.has(s)){s.needs.forEach(i=>lift(L.by[i]));up.add(s)}};L.filter(s=>hit(s,U.hi)).forEach(lift);L.forEach(s=>up.add(s));list([...up],"")}
@@ -211,11 +221,11 @@ const pickStep=(U,s)=>{U.pick=U.pick===s.key?null:s.key;draw()};
 const rowsOf=L=>{if(L.names.length)return{of:s=>s.b,rows:[...(L.some(s=>!s.b)?[""]:[]),...L.names]};const G=lanes(L);return{of:s=>G.at[s.id].l,rows:[...Array(G.n).keys()]}};
 function timeline(sec,L,U,key,now){
   const t0=Math.min(...L.map(s=>s.at||now)),t1=Math.max(now+1,...L.map(s=>s.end)),past=t0<now?Math.max(.15,Math.min(.7,(now-t0)/(t1-t0))):.02,X=t=>t<=now?Math.max(0,(t-t0)/(now-t0||1))*past:past+(t-now)/(t1-now)*(1-past),g=el("div","gantt"),plain1=!L.names.length,R=plain1?{of:s=>s,rows:[...L]}:rowsOf(L);
-  const has=b=>L.some(s=>R.of(s)===b&&hit(s,U.hi)),lp=isLoop(U.hi);let rows=R.rows;if(U.hi)rows=lp?rows.filter(b=>!U.only||has(b)):[U.hi,...U.only?[]:rows.filter(b=>b!==U.hi)];
-  for(const b of rows){const named=typeof b==="string",off=(lp?!has(b):U.hi&&b!==U.hi)?" off":"",l=el(b&&named?"button":"div","lb"+off),r=el("div","gt"+off),ends=[];
+  const has=b=>L.some(s=>R.of(s)===b&&hit(s,U.hi)),lp=isSet(U.hi);let rows=R.rows;if(U.hi)rows=lp?rows.filter(b=>!U.only||has(b)):[U.hi,...U.only?[]:rows.filter(b=>b!==U.hi)];
+  for(const b of rows){const named=typeof b==="string",off=(lp?!has(b):U.hi&&b!==U.hi)?" off":"",l=el(b&&named||b.line?"button":"div","lb"+off),r=el("div","gt"+off),ends=[];
     if(named&&L.names.length){const c=el("span","sw");c.style.setProperty("--c",L.color(b));l.append(c,b||"Shared steps");if(b){l.type="button";l.id=`l-${key}-${L.names.indexOf(b)}`;l.onclick=()=>select(U,b)}}
-    if(plain1){l.append(b.name);l.classList.add("solo")}
-    for(const s of L.filter(s=>R.of(s)===b&&(!U.only||hit(s,U.hi)))){const dim=!off&&!hit(s,U.hi)?" off":"",a=Math.min(.985,X(s.at)),z=s.options?a+.03:Math.max(a+.012,X(s.more?s.own:s.end)),from=s.options?a-.03:a;let k=ends.findIndex(e=>e<=from+.002);if(k<0)k=ends.length;ends[k]=s.more?Math.max(z,X(s.end)):z;const ghost=(u,v,c,t,q)=>{if(v-u<.01)return;const id="loop:"+q.id,on=q.loops.includes(id),e=el(on?"button":"span",`gb ghost ${c}${dim}`,t);if(on){e.type="button";e.id=`t-${key}-${c.slice(0,2)}-${s.i}`;e.setAttribute("aria-pressed",U.hi===id);e.onclick=()=>select(U,id)}e.dataset.n=t;e.title=t;e.style.cssText=`left:${100*u}%;top:${7+k*38}px;width:calc(${100*(v-u)}% - 3px)`;e.style.setProperty("--c",L.color(s.b));r.append(e)};
+    if(plain1){l.append(b.name);l.classList.add("solo");if(b.line){l.type="button";l.id="l-"+b.key;l.onclick=()=>select(U,b.line)}}
+    for(const s of L.filter(s=>R.of(s)===b&&(!U.only||hit(s,U.hi)))){const dim=!off&&!hit(s,U.hi)?" off":"",a=Math.min(.985,X(s.at)),z=s.options?a+.03:Math.max(a+.012,X(s.more?s.own:s.end)),from=s.options?a-.03:a;let k=ends.findIndex(e=>e<=from+.002);if(k<0)k=ends.length;ends[k]=s.more?Math.max(z,X(s.end)):z;const ghost=(u,v,c,t,q)=>{if(v-u<.01)return;const id="loop:"+q.id,on=q.sets.includes(id),e=el(on?"button":"span",`gb ghost ${c}${dim}`,t);if(on){e.type="button";e.id=`t-${key}-${c.slice(0,2)}-${s.i}`;e.setAttribute("aria-pressed",U.hi===id);e.onclick=()=>select(U,id)}e.dataset.n=t;e.title=t;e.style.cssText=`left:${100*u}%;top:${7+k*38}px;width:calc(${100*(v-u)}% - 3px)`;e.style.setProperty("--c",L.color(s.b));r.append(e)};
       if(s.more)ghost(z,X(s.end),"maybe again","↻ "+(!s.repeat.max?"maybe more rounds":s.more===1?"up to 1 more round":`up to ${s.more} more rounds`),s);
       const lp1=L.find(x=>x.repeat&&x.repeat.round>1&&(x.repeat.from||x.id)===s.id);if(lp1&&s.started){const u=Math.max(t0,...s.needs.map(i=>L.by[i].end)),n=lp1.repeat.round-1;ghost(X(u),X(s.at),"done",n===1?"Round 1":`Rounds 1–${n}`,lp1)}
       const h=s.status!=="done"&&(you(s)||s.status==="stuck"),x=el("button",`gb ${s.status}${h?" hot":""}${s.maybe?" maybe":""}${s.options?" dec":""}${U.pick===s.key?" sel":""}${dim}`,s.options?"":(you(s)?"? ":"")+pct(s)+s.name);
@@ -236,15 +246,17 @@ function map(sec,L,U,key){
   // A branch that starts from another one sits next to it, and shared steps run through the middle.
   let rows=R.rows;if(L.names.length){rows=[];for(const b of L.names){const p=L.find(s=>s.b===b).needs.map(i=>L.by[i].b).find(x=>x&&rows.includes(x));rows.splice(p?rows.indexOf(p)+1:rows.length,0,b)}if(L.some(s=>!s.b))rows.splice(Math.floor(rows.length/2),0,"")}
   const slot={},n=Math.max(...Object.values(depth)),H0=[];for(const s of L){const k=R.of(s)+"|"+depth[s.id];s.sub=slot[k]=(slot[k]??-1)+1}
-  let y0=26;const loops=L.filter(s=>s.repeat&&L.by[s.repeat.from]&&s.repeat.from!==s.id);for(const b of rows){if(L.some(s=>s.repeat&&R.of(s)===b))y0+=46;H0.push(y0);y0+=80*(1+Math.max(0,...L.filter(s=>R.of(s)===b).map(s=>s.sub)))}
+  // Unnamed lines that run side by side each keep one level.
+  if(L.names.length){const put=[];for(const l of new Set(L.map(s=>s.line).filter(Boolean))){const S=L.filter(s=>s.line===l),d=S.map(s=>depth[s.id]),a=Math.min(...d),z=Math.max(...d);let n=0;while(put.some(u=>u[0]===n&&u[1]<=z&&u[2]>=a))n++;put.push([n,a,z]);S.forEach(s=>s.sub=n)}}
+  let y0=26;const loops=L.filter(s=>s.repeat&&L.by[s.repeat.from]&&s.repeat.from!==s.id),lv=new Map(nest(loops,s=>depth[s.id||s]));for(const b of rows){const up=L.filter(s=>s.repeat&&R.of(s)===b).map(s=>46+46*(lv.get(s)||0));y0+=Math.max(0,...up);H0.push(y0);y0+=80*(1+Math.max(0,...L.filter(s=>R.of(s)===b).map(s=>s.sub)))}
   const svg=document.createElementNS(NS,"svg");box.append(svg);sec.append(box);
   const paint=()=>{const cw=Math.max(108,(box.clientWidth-116)/Math.max(1,n)),W=n*cw+116,X=s=>58+depth[s.id]*cw,Y=s=>H0[rows.indexOf(R.of(s))]+80*s.sub,by={};svg.replaceChildren();svg.setAttribute("width",W);svg.setAttribute("height",y0);
-    const G={key:key+"m",L,u:U},pick=L.find(s=>s.key===U.pick),far=s=>pick?s!==pick&&!pick.needs.includes(s.id)&&!s.needs.includes(pick.id):!hit(s,U.hi),lp=isLoop(U.hi),grp=b=>by[b]??=branchGroup(svg,b,G),first={},end={};for(const s of L){first[s.b]??=s;end[s.b]=s}
+    const G={key:key+"m",L,u:U},pick=L.find(s=>s.key===U.pick),far=s=>pick?s!==pick&&!pick.needs.includes(s.id)&&!s.needs.includes(pick.id):!hit(s,U.hi),lp=isSet(U.hi),grp=b=>by[b]??=branchGroup(svg,b,G),first={},end={};for(const s of L){first[s.b]??=s;end[s.b]=s}
     for(const s of L)for(const i of s.needs){const p=L.by[i],a=X(p),b=Y(p),c=X(s),d=Y(s),k=Math.min(cw*.55,(c-a)/2),cross=p.b&&s.b&&p.b!==s.b&&first[s.b]!==s&&end[p.b]!==p,w=first[s.b]===s&&s.b?s.b:p.b||s.b;
       const D=b===d?`M${a} ${b}H${c}`:first[s.b]===s||!p.b?`M${a} ${b}C${a+k} ${b} ${a+cw-k} ${d} ${a+cw} ${d}H${c}`:`M${a} ${b}H${c-cw}C${c-cw+k} ${b} ${c-k} ${d} ${c} ${d}`;
-      if(cross)sv(svg,"path",{d:D,fill:"none","stroke-width":1.5,"stroke-dasharray":"4 4",class:(pick?s!==pick&&p!==pick:U.hi&&(lp?!(hit(p,U.hi)&&hit(s,U.hi)):!hit(p,U.hi)&&!hit(s,U.hi)))?"off":"",style:"stroke:var(--dim)"});else{const g=grp(w);line(g,D,w,s.maybe&&w===s.b||p.maybe&&w===p.b,20,L);if(pick?s!==pick&&p!==pick:lp&&!(hit(p,U.hi)&&hit(s,U.hi)))fade(g)}}
+      if(cross)sv(svg,"path",{d:D,fill:"none","stroke-width":1.5,"stroke-dasharray":"4 4",class:(pick?s!==pick&&p!==pick:U.hi&&(lp?!(hit(p,U.hi)&&hit(s,U.hi)):!hit(p,U.hi)&&!hit(s,U.hi)))?"off":"",style:"stroke:var(--dim)"});else{const g=grp(w||edge(p,s)||"");line(g,D,w,s.maybe&&w===s.b||p.maybe&&w===p.b,20,L);if(pick?s!==pick&&p!==pick:lp&&g.dataset.b!==U.hi&&!(hit(p,U.hi)&&hit(s,U.hi)))fade(g)}}
     for(const s of L.filter(s=>s.repeat&&!loops.includes(s))){const a=X(s),y=Y(s),k=arrow(svg,`M${a+8} ${y-12}C${a+34} ${y-52} ${a-34} ${y-52} ${a-9} ${y-19}`,a-7,y-12,-20,s,G,pick&&far(s));sv(k,"text",{x:a,y:y-49}).textContent="↻ "+(round(s.repeat)||"repeats")}
-    for(const s of loops){const p=L.by[s.repeat.from],a=X(s),b=Y(s),c=X(p),d=Y(p),k=arrow(svg,`M${a} ${b-13}C${a} ${b-52} ${c} ${d-52} ${c} ${d-20}`,c,d-12,0,s,G,pick&&far(s));sv(k,"text",{x:(a+c)/2,y:Math.min(b,d)-49}).textContent="↻ "+(round(s.repeat)||"repeats")}
+    for(const s of loops){const p=L.by[s.repeat.from],a=X(s),n=lv.get(s),up=26+46*n,b=Y(s),c=X(p)-n*9,d=Y(p),top=Math.min(b,d)-up,k=arrow(svg,n?`M${a} ${b-13}V${top+12}Q${a} ${top} ${a-12} ${top}H${c+12}Q${c} ${top} ${c} ${top+12}V${d-20}`:`M${a} ${b-13}C${a} ${b-52} ${c} ${d-52} ${c} ${d-20}`,c,d-12,0,s,G,pick&&far(s));sv(k,"text",{x:(a+c)/2,y:Math.min(b,d)-(n?up+7:49)}).textContent="↻ "+(round(s.repeat)||"repeats")}
     if(U.hi&&!pick&&!lp)for(const b in by)if(b!==U.hi)by[b].classList.add("off");
     for(const s of L){const g=sv(svg,"g",{class:"st"+(far(s)?" off":""),id:"m-"+s.key,tabindex:0,role:"button","aria-label":`${s.name}, ${left(s)}${you(s)?", needs you":""}`});dot(g,X(s),Y(s),{...s,b:s.b},L);
       if(U.pick===s.key)sv(g,"circle",{cx:X(s),cy:Y(s),r:15,fill:"none","stroke-width":2,style:"stroke:var(--ink)"});
@@ -259,7 +271,7 @@ function draw(){
   if(!plans.length)main.append(el("p","big","Nothing planned"));
   const all=plans.map(p=>[p,derive(p,now)]).filter(x=>x[1].length),fin=L=>L.every(s=>s.status==="done");
   for(const[p,L]of all.sort((a,b)=>fin(a[1])-fin(b[1])||String(a[0].title).localeCompare(b[0].title))){
-    L.forEach(s=>s.key=p.id+"-"+s.i);const U=ui[p.id]??={view:"steps"};if(U.hi&&!L.names.includes(U.hi)&&!L.some(s=>s.loops.includes(U.hi)))U.hi=null;
+    L.forEach(s=>s.key=p.id+"-"+s.i);const U=ui[p.id]??={view:"steps"};if(U.hi&&!L.names.includes(U.hi)&&!L.some(s=>hit(s,U.hi)))U.hi=null;
     if(fin(L)&&!open.has(p.id)){const b=el("button","row done"),x=el("section");b.type="button";b.id="s-"+p.id;b.append(el("span","name",p.title),el("span"),el("span","time","Done"));b.onclick=()=>{open.add(p.id);draw()};x.append(b);main.append(x);continue}
     const sec=el("section"),n=k=>L.filter(s=>s.status===k).length,sum=el("p","sum"),no=L.filter(s=>!s.agreed&&s.status!=="done").length;
     sec.append(el("h1","",p.title));const why=p.id+"?why";
@@ -273,11 +285,11 @@ function draw(){
 if(time.childNodes.length)sec.append(time);sec.append(sum);if(asks.length){const a=el("div","ask");a.append(el("b","","Input needed"));asks.forEach(s=>{const d=el("div","",s.name+": "+s.question);a.append(d)});sec.append(a)}main.append(sec);
     const tools=el("div","tools"),btn=(t,f,c="link")=>{const b=el("button",c,t);b.type="button";b.id="b-"+p.id+t;b.onclick=f;return b};
     const full=L.length>1;if(!full)U.view="steps";
-    if(full){const v=el("div","views");for(const[k,t]of[["steps","Steps"],["timeline","Gantt"],["map","Flow"]]){const b=btn(t,()=>{U.view=k;draw()},"");b.setAttribute("aria-pressed",U.view===k);v.append(b)}tools.append(v)}
+    if(full){const v=el("div","views");for(const[k,t]of[["steps","Steps"],["timeline","Gantt"],["map","Flow"]]){const b=btn(t,()=>{U.view=k;draw()},"");b.setAttribute("aria-pressed",U.view===k);v.append(b)}tools.append(v);const k=L.filter(you).length;if(k){const b=btn(`Action needed (${k})`,()=>select(U,"you:",L),"needs");b.id="b-"+p.id+"you";b.setAttribute("aria-pressed",U.hi==="you:");tools.append(b)}}
     if(U.view==="steps"){const shut=L.filter(s=>!open.has(s.key));const at=full?tools:sum,gap=()=>full||at.append(" · ");if(shut.length)gap(),at.append(btn("Expand all",()=>{L.forEach(s=>open.add(s.key));draw()}));if(shut.length<L.length)gap(),at.append(btn("Collapse all",()=>{L.forEach(s=>open.delete(s.key));draw()}))}
     if(full)sec.append(tools);
-    if(U.hi){const S=L.filter(s=>hit(s,U.hi)),lp=isLoop(U.hi),h=el("div","pickd"),b=el("b"),c=el("span","sw"),dn=S.filter(s=>s.status==="done").length;c.style.setProperty("--c",L.color(U.hi));b.append(...lp?[]:[c],title(L,U.hi));
-      h.append(b,el("span","",`${dn} of ${S.length} done`+(dn<S.length?` · likely done ${day(Math.max(...S.map(s=>s.end)))}`:"")+(!lp&&S[0].maybe?`, only if we choose ${S[0].if}`:"")),btn(U.only?"Show the rest":"Hide the rest",()=>{U.only=!U.only;draw()}),btn(lp?"Back to all steps":"Back to all branches",()=>select(U,U.hi)));if(U.view==="map")h.children[2].remove();sec.append(h)}
+    if(U.hi){const S=L.filter(s=>hit(s,U.hi)),lp=isSet(U.hi),h=el("div","pickd"),b=el("b"),c=el("span","sw"),dn=S.filter(s=>s.status==="done").length;c.style.setProperty("--c",L.color(U.hi));b.append(...lp?[]:[c],title(L,U.hi));
+      const q=S.filter(s=>s.question).length,w=S.length-q;h.append(b,el("span","",U.hi==="you:"?[q&&q+(q===1?" input":" inputs"),w&&w+(w===1?" approval":" approvals")].filter(Boolean).join(", "):`${dn} of ${S.length} done`+(dn<S.length?` · likely done ${day(Math.max(...S.map(s=>s.end)))}`:"")+(!lp&&S[0].maybe?`, only if we choose ${S[0].if}`:"")),btn(U.only?"Show the rest":"Hide the rest",()=>{U.only=!U.only;draw()}),btn(lp?"Back to all steps":"Back to all branches",()=>select(U,U.hi)));if(U.view==="map")h.children[2].remove();sec.append(h)}
     U.view==="timeline"?timeline(sec,L,U,p.id,now):U.view==="map"?map(sec,L,U,p.id):steps(sec,L,U,p.id)}
   const S=all.flatMap(x=>x[1]),last=Math.max(...plans.map(x=>ms(x.updated))),m=Math.round((now-last)/6e4),old=m>=180&&S.some(s=>s.status==="running");
   $("foot").replaceChildren(el("span",old?"warn":"",last>0?`Updated ${m<1?"just now":m<60?m+" min ago":m<2880?Math.round(m/60)+" h ago":Math.round(m/1440)+" days ago"}`:""),S.some(s=>s.status==="running"&&!s.total)?". Striped bar: expected progress, from the clock.":"");
