@@ -95,12 +95,16 @@ Use the user's "Plans and progress" page if they have one. Otherwise, set one up
 
 ### 2. Add the plan
 
-Break the work into the steps the user would ask about, and put smaller tasks in the details. Give the plan a short name and save it in the format above, then give the user the link to the page.
+Break the work into the steps the user would ask about, and put smaller tasks in the details. Give the plan a short name and save it in the format above.
 
 - **Claude artifact:** save it in the database as `plans/<short-name>`.
 - **Anywhere else:** add it to `plans.json` under its short name: `{"<short-name>": <plan>}`.
 
-### 3. Keep it up to date
+### 3. Agree on the plan
+
+Give the user the link to the page. Ask what they'd change and which steps they agree to, then update the plan with their answers.
+
+### 4. Keep it up to date
 
 Ask each subagent to report when it starts, finishes or gets stuck, and to include a count if it has one.
 
@@ -108,9 +112,11 @@ For a long-running process, get the count from its logs or output files.
 
 After each report, read the saved plan, change the steps that moved, set `updated` to the current time in UTC, and save it. If a step will finish outside its hours, change the hours too.
 
-### 4. Ask the user
+### 5. Ask for feedback
 
 When the user needs to decide something, add the question to its step and also ask in the conversation, because the page doesn't send notifications. When they answer, remove the question and update the step.
+
+When a step is done, tell the user what came out of it and ask whether the rest of the plan still makes sense. On a Claude artifact, the user can also comment on the page, so check for comments before each update.
 
 ## Cautions
 
