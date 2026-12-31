@@ -7,9 +7,14 @@ description: Keeps a live page of a plan's steps, showing what the user agreed t
 
 ## How it works
 
-The user follows the work on a web page, an artifact called "Plans and progress". For each plan, the page lists the steps in order, with what's done, what's running, how much time is left, and any question for the user. The goal is for the user to understand the status in a few seconds.
+The user follows the work on a web page called "Plans and progress". For each plan, the page lists the steps in order, with what's done, what's running, how much time is left, and any question for the user. The goal is for the user to understand the status in a few seconds.
 
-The plans are saved in a small database that claude.ai stores with the page. Agents read and change it with their artifact tools. When a saved plan changes, the page shows the change by itself. After the page is set up, updating the status only means saving the plan again.
+The page and the plans are stored separately. Each plan is saved as JSON, and the page loads the plans and draws them. When a saved plan changes, the open page shows the change by itself, so updating the status only means saving the plan again.
+
+Where the plans are saved depends on where the page is:
+
+- **Claude artifact:** in the artifact's database, which claude.ai keeps on its servers for that page. Each plan is one JSON document. The coordinator changes it with the artifact tools.
+- **Anywhere else:** in a file called `plans.json`, in the same folder as the page. The coordinator edits the file.
 
 One agent, the coordinator, saves every change. The coordinator is the agent that hands out the work. Subagents report to the coordinator when they start, finish or get stuck, and how far along they are. With only one agent saving, two agents can't overwrite each other's updates. An agent working alone is its own coordinator.
 
@@ -73,15 +78,17 @@ The page uses the hours, start time and count to draw the progress bar and work 
 
 ### 1. Set up the page
 
-Find the user's "Plans and progress" artifact. If they don't have one, publish [assets/page.html](assets/page.html) ([copy on GitHub](https://raw.githubusercontent.com/comadan/skills/main/planning/track-work/assets/page.html)) under that title. Then turn on its database, so that anyone who can open the page can read the plans and only the owner can change them:
+Use the user's "Plans and progress" page if they have one. Otherwise, set one up from [assets/page.html](assets/page.html) ([copy on GitHub](https://raw.githubusercontent.com/comadan/skills/main/planning/track-work/assets/page.html)):
 
-```json
-{"db": {"rules": [{"path": "plans", "read": "view", "write": "owner"}]}}
-```
+- **Claude artifact:** publish the page, then turn on its database with these rules, so that anyone who can open the page can read the plans and only the owner can change them: `{"db": {"rules": [{"path": "plans", "read": "view", "write": "owner"}]}}`
+- **Anywhere else:** put the page and `plans.json` in one folder, and serve the folder with any web server, like `python3 -m http.server`.
 
 ### 2. Add the plan
 
-Break the work into the steps the user would ask about, and put smaller tasks in the details. Save the plan in the database as `plans/<short-name>`, in the format above, and give the user the link to the page.
+Break the work into the steps the user would ask about, and put smaller tasks in the details. Give the plan a short name and save it in the format above, then give the user the link to the page.
+
+- **Claude artifact:** save it in the database as `plans/<short-name>`.
+- **Anywhere else:** add it to `plans.json` under its short name: `{"<short-name>": <plan>}`.
 
 ### 3. Keep it up to date
 

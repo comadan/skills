@@ -112,8 +112,12 @@ function draw(){
 const fail=t=>{if(!plans)$("main").replaceChildren(el("p","",t))};
 (async()=>{
   const timer=setTimeout(()=>fail("Still can't reach the saved status. Reload to try again."),1e4);
-  const db=await window.claude?.use?.("db");if(!db){clearTimeout(timer);return fail("Sign in to Claude to see the live status.")}
-  db.collection("plans").onSnapshot(q=>{clearTimeout(timer);plans=q.docs.map(d=>({...d.data(),id:d.id}));draw()},()=>fail("Couldn't load the status. Reload to try again."))})();
+  const show=list=>{clearTimeout(timer);plans=list;draw()},db=await window.claude?.use?.("db");
+  if(db)return db.collection("plans").onSnapshot(q=>show(q.docs.map(d=>({...d.data(),id:d.id}))),()=>fail("Couldn't load the status. Reload to try again."));
+  // Outside Claude: read plans.json next to this page, as {"short-name": plan}.
+  const load=async()=>{try{const r=await fetch("plans.json",{cache:"no-store"});if(!r.ok)throw 0;show(Object.entries(await r.json()).map(([id,p])=>({...p,id})))}
+    catch{clearTimeout(timer);fail(window.claude?"Sign in to Claude to see the live status.":"Couldn't load plans.json. It should be next to this page, on a web server.")}};
+  load();setInterval(load,15e3)})();
 setInterval(draw,3e4);
 document.fonts?.ready.then(draw);
 }
