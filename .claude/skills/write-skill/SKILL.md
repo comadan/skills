@@ -65,8 +65,10 @@ Reread the draft one sentence at a time and cut any that repeats another, is unn
 
 - **Understandable in one read**: if it has its own terms, data, or moving parts, it starts with a short overview of how it works. Each instruction makes sense on its own or from what came before it.
 - **Simple in design**: many exceptions, limits, or fields usually mean the design is too complicated. Simplify the design, not only the wording.
+- **Open about how**: describe what is needed and let the agent work out the solution.
 - **Concrete**: replace vague advice with something the agent can act on, or cut it.
 - **Plainly worded**: combine sentences that can be one simple sentence.
+- **Working**: follow each step as written, using the files that come with the skill, and check the result.
 
 Do this again after each revision.
 

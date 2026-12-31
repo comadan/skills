@@ -94,6 +94,8 @@ Use the project's "Plan and progress" page if it has one. Otherwise, set one up 
 - **Claude artifact:** publish the page, then turn on its database with these rules, so that anyone who can open the page can read the plan and only the owner can change it: `{"db": {"rules": [{"path": "plans", "read": "view", "write": "owner"}]}}`
 - **Anywhere else:** put the page and `plans.json` in one folder, and serve the folder with any web server, like `python3 -m http.server --bind 127.0.0.1`.
 
+Keep the page's link where the next agent will find it.
+
 ### 2. Add the plan
 
 Break the work into the steps the user would ask about, and put smaller tasks in the details. Give the plan a short name, fill in the template in [assets/plans.json](assets/plans.json), and save it.
@@ -111,7 +113,7 @@ Ask each subagent to report when it starts, finishes or gets stuck, and to inclu
 
 For a long-running process, get the count from its logs or output files.
 
-After each report, read the saved plan, change the steps that moved, set `updated` to the current time in UTC, and save it. If a step will finish outside its hours, change the hours too.
+After each report, and at least every few hours while a step is running, read the saved plan, change the steps that moved, set `updated` to the current time in UTC, and save it. If a step will finish outside its hours, change the hours too.
 
 ### 5. Ask for feedback
 
@@ -121,6 +123,5 @@ When a step is done, tell the user what came out of it and ask whether the rest 
 
 ## Cautions
 
-- **Keep the plan up to date.** Update it whenever the work, a step or its status changes, and at least every few hours while a step is running.
 - **Mark a step as agreed only after the user says yes to it.** If you add a step later, it starts as not agreed.
 - **Check every plan on the page before you share it.** Everyone with access sees all of them.
