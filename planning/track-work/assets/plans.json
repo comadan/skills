@@ -2,6 +2,7 @@
   "short-name": {
     "title": "Name of the work",
     "goal": "What we'll have when it's done.",
+    "details": "What the work is and why we're doing it.",
     "hours": [2, 5],
     "updated": "2026-01-31T09:00:00Z",
     "steps": [
