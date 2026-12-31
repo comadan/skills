@@ -1,65 +1,101 @@
 ---
 name: track-work
-description: Shows planned and running work on a live status page. You can see what we agreed to, what's in progress, how long it should take, what depends on what, and where input is needed. Use when the user wants a status or plan for work with several steps, or when working on a step that's already on a page. Not for a one-off status question or a quick task.
+description: Keeps a live page of a plan's steps, showing what the user agreed to, progress, time left, and questions for the user. The coordinating agent updates the page as subagents report back. Use when the user wants the plan or status of work with several steps, or when work on a tracked plan moves forward. Not for a quick task.
 ---
 
 # Track work
 
-## Key concepts
+## How it works
 
-**Being able to get a quick read is the whole point.** Agents have a tendency to make a status verbose and long. Aim for 3 to 8 steps with short names, under 35 characters. Everything else goes in `note`, which only shows if the user expands the step.
+The user follows the work on a web page, an artifact called "Plans and progress". For each plan, the page lists the steps in order, with what's done, what's running, how much time is left, and any question for the user. The goal is for the user to understand the status in a few seconds.
 
-**The page just displays data.** The page is an artifact with a database, and the plans and steps live in the database. To update the status, write to the database with your artifact tools. The page updates itself, so there's no need to edit or republish it.
+The plans are saved in a small database that belongs to the page. When a saved plan changes, the page shows the change by itself. After the page is set up, updating the status only means saving the plan again.
 
-**Whoever does the work updates the status.** Each step is its own document, so several agents can update the page at once. One agent should own the plan. It adds the steps, and updates them for anything that can't, like a script.
+One agent, the coordinator, saves every change. The coordinator is the agent that hands out the work. Subagents report to the coordinator when they start, finish or get stuck, and how far along they are. With only one agent saving, two agents can't overwrite each other's updates. An agent working alone is its own coordinator.
 
-**Don't make it look better than it is.** A step is only agreed if the user said so. Times are ranges, and a guess should be called a guess. Only show a count if we're actually counting something. Otherwise the page shows the progress we'd expect by now.
+```mermaid
+flowchart LR
+  S[Subagents] -->|report progress| C[Coordinator]
+  C -->|saves the plan| P[Page]
+  P -->|shows status and questions| U[User]
+  U -->|answers| C
+```
+
+## What's in a plan
+
+A plan has a title and a list of steps. Each step has:
+
+- **Name:** a few words that say what gets done
+- **Status:** planned, running, stuck or done
+- **Agreed:** whether the user said yes to this step
+- **After:** the earlier steps that have to finish first
+- **Hours:** the shortest and longest time the whole step should take
+- **Started:** when work on it began
+
+A step can also have:
+
+- **Progress:** a count, like "312 of 750 rounds"
+- **Question:** something the user needs to decide
+- **Details:** anything else worth knowing, which the page shows when the user clicks the step
+
+This is a saved plan with two steps:
+
+```json
+{
+  "title": "Local model tuning",
+  "updated": "2026-01-31T15:00:00Z",
+  "steps": [
+    {
+      "name": "Tune the prompts",
+      "status": "running",
+      "agreed": true,
+      "after": [],
+      "hours": [40, 50],
+      "started": "2026-01-30T21:00:00Z",
+      "progress": "312 of 750 rounds",
+      "details": "3 groups of 5 runs. Keep the laptop plugged in."
+    },
+    {
+      "name": "Compare the groups",
+      "status": "planned",
+      "agreed": false,
+      "after": ["Tune the prompts"],
+      "hours": [1, 2],
+      "question": "Should I include the runs that stopped early?"
+    }
+  ]
+}
+```
+
+The page uses the hours, start time and count to draw the progress bar and work out the time left. Without a count, the bar shows how far along the step should be by now.
 
 ## Procedure
 
-### 1. Find or create the page
+### 1. Set up the page
 
-Look for an artifact called "Work status" and add the plan to it. If there isn't one, create it from [assets/page.html](assets/page.html) as is. Once it's up, declare its database:
+Find the user's "Plans and progress" artifact. If they don't have one, publish [assets/page.html](assets/page.html) ([copy on GitHub](https://raw.githubusercontent.com/comadan/skills/main/planning/track-work/assets/page.html)) under that title. Then turn on its database, so that anyone who can open the page can read the plans and only the owner can change them:
 
-`{"db": {"rules": [{"path": "plans", "read": "view", "write": "owner"}, {"path": "steps", "read": "view", "write": "owner"}]}}`
-
-If you don't have that file, get it from `https://raw.githubusercontent.com/comadan/skills/main/planning/track-work/assets/page.html`.
+```json
+{"db": {"rules": [{"path": "plans", "read": "view", "write": "owner"}]}}
+```
 
 ### 2. Add the plan
 
-A plan goes in `plans/<plan>`, with a `title`, `order` and `updatedAt`. Set `archived` to true to hide it once it's finished.
-
-Each step goes in `steps/<plan>-<step>`:
-
-| Field | What it is |
-|---|---|
-| `plan`, `order`, `name` | The plan's id, the position, and a short name |
-| `state` | `planned`, `running`, `blocked` or `done` |
-| `needs` | Full ids of the steps that have to finish first. They need a lower `order`. |
-| `agreed`, `agreedAt` | Did the user agree to this step, and when? |
-| `low`, `high`, `basis` | Total hours as a range, and where it comes from: `guess`, or words that finish the sentence "The time is ..." |
-| `startedAt` | When it started. Always set this when a step is `running`. |
-| `done`, `total`, `unit`, `countedAt` | Progress we can count, and when we counted it |
-| `ask`, `askUrl` | One question for the user, and an https link to where they can answer it |
-| `waiting` | If it's `blocked` on something other than the user, what is it waiting for? |
-| `parts` | Optional smaller steps, each with a `name` and `state` |
-| `note`, `updatedAt` | Extra detail, and when this step last changed |
-
-Every step needs the first four rows, plus `low` and `high` until it's done. The rest are only for when they apply. Times are in UTC, e.g. `2026-01-31T09:00:00Z`.
+Break the work into the steps the user would ask about, and put smaller tasks in the details. Save the plan in the database as `plans/<short-name>`, in the format above, and give the user the link to the page.
 
 ### 3. Keep it up to date
 
-Update a step when it starts, finishes, gets stuck or needs input. If the progress no longer fits the estimate, change the estimate too. Read the step first, then merge in only the fields that changed, using the version you read.
+Ask each subagent to report when it starts, finishes or gets stuck, and to include a count if it has one.
 
-If you hand a step to a subagent, give it the page's link, the step's id and this skill.
+For a long-running process, get the count from its logs or output files.
 
-Scripts can't write to the page. Have the script save its count to a file, then check the file every so often and copy the count over.
+After each report, read the saved plan, change the steps that moved, set `updated` to the current time in UTC, and save it. If a step will finish outside its hours, change the hours too.
 
-### 4. Ask for input
+### 4. Ask the user
 
-If a step needs the user, set `ask` right away, even if other work can continue. This includes a step that's up next but not agreed to yet. The page highlights the question at the top, but it doesn't notify anyone, so ask the user directly too. Remove `ask` once they answer.
+When the user needs to decide something, add the question to its step and also ask in the conversation, because the page doesn't send notifications. When they answer, remove the question and update the step.
 
 ## Cautions
 
-- **A stale page is worse than no page.** If you can't keep a step up to date, say so in its `note`.
-- **Anyone who can open the page can see every plan on it.** Keep that in mind before sharing it.
+- **Mark a step as agreed only after the user says yes to it.** If you add a step later, it starts as not agreed.
+- **Check every plan on the page before you share it.** Everyone with access sees all of them.

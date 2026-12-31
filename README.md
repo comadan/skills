@@ -6,7 +6,7 @@ Concise skills for [Claude Code](https://claude.com/claude-code). Each one is a 
 |---|---|
 | [explore-codebase](coding/explore-codebase/SKILL.md) | Explains how a code base works in a short, plain-language document with diagrams. You ask questions by adding comments to the document, and Claude revises it to answer them. |
 | [regularized-prompt-tuning](prompting/regularized-prompt-tuning/SKILL.md) | Tunes a prompt on labeled examples, with penalties that stop it from getting long or overfitting. [How it works](prompting/regularized-prompt-tuning/README.md), with diagrams. |
-| [track-work](planning/track-work/SKILL.md) | Shows planned and running work on a live page that you can read quickly: what we agreed to, progress, time left, and where your input is needed. |
+| [track-work](planning/track-work/SKILL.md) | Keeps a live page of a plan: what we agreed to, progress, time left, and questions for you. |
 | [write-prompt](prompting/write-prompt/SKILL.md) | Principles and gotchas for writing, tuning, and debugging prompts, classifiers, and other instructions for an LLM. |
 | [write-skill](.claude/skills/write-skill/SKILL.md) | Guides you through creating a skill, from interview to testing. |
 

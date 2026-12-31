@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Work status</title>
-<meta name="claude:search" content="A live status page for planned and running work. Each step is one line with its place in a dependency graph, a progress bar, the time it should take and whether it is agreed. A coloured box at the top shows any question that needs an answer. Select a step for its details. Similar to a project tracker, roadmap or compact Gantt chart.">
+<title>Plans and progress</title>
+<meta name="claude:search" content="A live page for planned and running work. Each step is one line with its place in a dependency graph, a progress bar, the time it should take and whether it is agreed. A coloured box at the top shows any question that needs an answer. Select a step for its details. Similar to a project tracker, roadmap or compact Gantt chart.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#141517);--ink:light-dark(#141517,#f1f2f3);--dim:light-dark(#5b5f66,#a3a8b0);--line:light-dark(#b4b8be,#5c6169);--track:light-dark(#e9eaec,#2b2d31);--hot:#ff4f00;--hot2:light-dark(#ffb08c,#8a3410);--hottext:light-dark(#bd3a00,#ff8a55)}
@@ -30,30 +30,31 @@ footer{margin-top:26px;font-size:14px;color:var(--dim)}
 <script>
 {
 const $=i=>document.getElementById(i),H=36e5,open=new Set();
-let plans=null,steps=null;
+let plans=null;
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const ms=t=>Date.parse(t)||0,num=x=>Number(x)||0;
 const half=x=>{const r=x<10?Math.round(x*2)/2:Math.round(x);return Math.floor(r)+(r%1?"½":"")||"0"};
 const span=(a,b)=>{if(b<1)return a*60<5?`under ${Math.max(5,Math.ceil(b*12)*5)} min`:`${Math.round(a*12)*5}–${Math.ceil(b*12)*5} min`;
   if(a<.25)return `under ${half(b).replace(/^0/,"")} h`;const x=half(a).replace(/^0(?=½)/,""),y=half(b);return x===y?`${x} h`:`${x}–${y} h`};
-function derive(list,now){
-  const m={};
+function derive(plan,now){
+  const m={},list=(plan.steps||[]).map(s=>({...s,id:s.name}));
   for(const s of list){
-    s.low=num(s.low);s.high=Math.max(s.low,num(s.high));s.needs=(s.needs||[]).filter(i=>m[i]);
-    const live=s.state==="running",el=s.startedAt?(now-ms(s.startedAt))/H:0,c=num(s.done),t=num(s.total);
-    s.counted=s.state==="done"||t>0;s.f=s.state==="done"?1:t?Math.min(1,c/t):live?Math.min(.95,el/((s.low+s.high)/2||1)):0;
+    const h=[].concat(s.hours??0),g=/^\s*([\d.,]+) of ([\d.,]+)\s*(.*)$/.exec(s.progress||"")||[],n=x=>num((x||"").replace(/,/g,""));
+    s.low=num(h[0]);s.high=Math.max(s.low,num(h[1]));s.needs=[].concat(s.after||[]).filter(i=>m[i]);s.count=n(g[1]);s.total=n(g[2]);
+    const live=s.status==="running",el=s.started?(now-ms(s.started))/H:0,c=s.count,t=s.total;
+    s.counted=s.status==="done"||t>0;s.f=s.status==="done"?1:t?Math.min(1,c/t):live?Math.min(.95,el/((s.low+s.high)/2||1)):0;
     let a=s.low,b=s.high;
     if(live){a=Math.max(0,s.low-el);b=s.high-el;
-      if(t&&s.f>=.05){const at=s.countedAt?(ms(s.countedAt)-ms(s.startedAt))/H:el,r=at/s.f-el;a=Math.max(0,r*.85);b=Math.max(.1,r*1.15)}
+      if(t&&s.f>=.05){const at=plan.updated?(ms(plan.updated)-ms(s.started))/H:el,r=at/s.f-el;a=Math.max(0,r*.85);b=Math.max(.1,r*1.15)}
       s.late=b<=0;if(s.late)b=0}
-    if(s.state==="done")a=b=0;
+    if(s.status==="done")a=b=0;
     s.a=a;s.b=b;
     s.e0=a*H+Math.max(now,...s.needs.map(i=>m[i].e0));s.e1=b*H+Math.max(now,...s.needs.map(i=>m[i].e1));m[s.id]=s}
   return list}
 const day=t=>{const d=new Date(t),n=new Date(),k=Math.round((new Date(d).setHours(0,0,0,0)-new Date(n).setHours(0,0,0,0))/864e5);
   return k<=0?"today":k===1?"tomorrow":d.toLocaleDateString(undefined,k<7?{weekday:"long"}:{month:"short",day:"numeric"})};
 function headline(L){
-  if(L.every(s=>s.state==="done"))return "Done";
+  if(L.every(s=>s.status==="done"))return "Done";
   const e0=Math.max(...L.map(s=>s.e0)),e1=Math.max(...L.map(s=>s.e1)),a=day(e0),b=day(e1);
   return a===b?`Likely done ${a}`:`Likely done ${a} or ${b}`.replace(/(\w+ \d+) or (\w+ \d+)/,"$1 to $2")}
 // Lanes: a step continues a lane it depends on when nothing else sits in between, otherwise it opens the lowest free one.
@@ -74,45 +75,45 @@ function rail(box,G){
   const add=(t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);svg.append(e)};
   for(const[p,c,own]of G.edges){const x=X(p.l),y=ys[p.r],u=X(c.l),v=ys[c.r],k=Math.min(26,(v-y)/2);
     add("path",{d:x===u?`M${x} ${y}V${v}`:own?`M${x} ${y}V${v-k}C${x} ${v-k/3} ${u} ${v-k*.7} ${u} ${v}`:`M${x} ${y}C${x} ${y+k*.7} ${u} ${y+k/3} ${u} ${y+k}V${v}`,fill:"none","stroke-width":2.5,style:"stroke:var(--line)"})}
-  for(const{r,l,s}of Object.values(G.at)){const on=s.state==="running",dn=s.state==="done",bad=s.state==="blocked"||!!s.ask&&!dn;
+  for(const{r,l,s}of Object.values(G.at)){const on=s.status==="running",dn=s.status==="done",bad=s.status==="stuck"||!!s.question&&!dn;
     add("circle",{cx:X(l),cy:ys[r],r:on||bad?9:7.5,"stroke-width":2.5,style:`fill:var(${on?"--hot":dn?"--line":"--bg"});stroke:var(${on||bad?"--hot":"--line"})`});
     if(dn)add("path",{d:`M${X(l)-3.5} ${ys[r]}l2.5 3 4.5-5.5`,fill:"none","stroke-width":2,style:"stroke:var(--bg)"})}}
 const ro=new ResizeObserver(es=>es.forEach(e=>e.target.G&&rail(e.target,e.target.G)));
 function row(s,box,again){
-  const b=el("button","row "+s.state);b.id="s-"+s.id;b.type="button";b.setAttribute("aria-expanded",open.has(s.id));
-  b.onclick=()=>{open.has(s.id)?open.delete(s.id):open.add(s.id);again();$("s-"+s.id)?.focus()};
+  const b=el("button","row "+s.status);b.id="s-"+s.key;b.type="button";b.setAttribute("aria-expanded",open.has(s.key));
+  b.onclick=()=>{open.has(s.key)?open.delete(s.key):open.add(s.key);again();$("s-"+s.key)?.focus()};
   b.append(el("span","name",s.name));const mid=el("span","mid");
-  if(s.ask&&s.state!=="done")mid.append(el("span","ok warn","Needs your input"));
-  if(s.state==="blocked"&&!s.ask)mid.append(el("span","ok warn",s.waiting||"Stuck"));
-  else if(s.state==="running"){if(s.ask)mid.replaceChildren();const t=el("span","bar"),i=el("i",s.counted?"":"guess");t.style.display="block";i.style.width=100*s.f+"%";t.append(i);mid.append(t);
-    if(num(s.total))mid.append(el("span","cnt",`${num(s.done)} of ${num(s.total)} ${s.unit||""}`));if(!s.agreed)mid.append(el("span","ok warn"," Not agreed yet"))}
-  else if(s.state!=="done"&&!s.ask)mid.append(s.agreed?el("span","ok","✓ Agreed"):el("span","ok warn","Not agreed yet"));
-  b.append(mid,el("span","time",s.state==="done"?"Done":s.late?"Overdue":s.state==="running"?span(s.a,s.b)+" left":span(s.a,s.b)));box.append(b);
-  if(open.has(s.id)){const d=el("div","more");
-    if(s.parts?.length){const u=el("ul");s.parts.forEach(p=>u.append(el("li","",(p.state==="done"?"✓ ":p.state==="running"?"● ":"○ ")+p.name)));d.append(u)}
-    if(s.note)d.append(el("p","",s.note));
-    d.append(el("p","",(s.agreed?"Agreed"+(s.agreedAt?" "+new Date(s.agreedAt).toLocaleDateString(undefined,{month:"short",day:"numeric"}):""):"Not agreed yet")+(s.basis==="guess"?". The time is a rough guess.":s.basis?". The time is "+s.basis+".":".")));
+  if(s.question&&s.status!=="done")mid.append(el("span","ok warn","Needs your input"));
+  if(s.status==="stuck"&&!s.question)mid.append(el("span","ok warn","Stuck"));
+  else if(s.status==="running"){if(s.question)mid.replaceChildren();const t=el("span","bar"),i=el("i",s.counted?"":"guess");t.style.display="block";i.style.width=100*s.f+"%";t.append(i);mid.append(t);
+    if(s.progress)mid.append(el("span","cnt",s.progress));if(!s.agreed)mid.append(el("span","ok warn"," Not agreed yet"))}
+  else if(s.status!=="done"&&!s.question)mid.append(s.agreed?el("span","ok","✓ Agreed"):el("span","ok warn","Not agreed yet"));
+  b.append(mid,el("span","time",s.status==="done"?"Done":s.late?"Overdue":s.status==="running"?span(s.a,s.b)+" left":span(s.a,s.b)));box.append(b);
+  if(open.has(s.key)){const d=el("div","more");
+    if(s.details)d.append(el("p","",s.details));
+    d.append(el("p","",(s.agreed?"Agreed.":"Not agreed yet.")+(s.status!=="done"&&s.high?` Estimated at ${span(s.low,s.high)} in total.`:"")));
     box.append(d)}}
 function draw(){
-  if(!plans||!steps)return;const now=Date.now(),main=$("main"),keep=document.activeElement?.id;main.replaceChildren();ro.disconnect();
+  if(!plans)return;const now=Date.now(),main=$("main"),keep=document.activeElement?.id;main.replaceChildren();ro.disconnect();
   if(!plans.length)main.append(el("p","big","Nothing planned"));
-  for(const p of plans){
-    const L=derive(steps.filter(s=>s.plan===p.id).map(s=>({...s})).sort((a,b)=>num(a.order)-num(b.order)),now);if(!L.length)continue;
-    const sec=el("section"),n=k=>L.filter(s=>s.state===k).length,sum=el("p","sum"),no=L.filter(s=>!s.agreed&&s.state!=="done").length;
+  const all=plans.map(p=>[p,derive(p,now)]).filter(x=>x[1].length),fin=L=>L.every(s=>s.status==="done");
+  for(const[p,L]of all.sort((a,b)=>fin(a[1])-fin(b[1])||String(a[0].title).localeCompare(b[0].title))){
+    L.forEach((s,i)=>s.key=p.id+"-"+i);
+    if(fin(L)&&!open.has(p.id)){const b=el("button","row done"),x=el("section");b.type="button";b.id="s-"+p.id;b.append(el("span","name",p.title),el("span"),el("span","time","Done"));b.onclick=()=>{open.add(p.id);draw()};x.append(b);main.append(x);continue}
+    const sec=el("section"),n=k=>L.filter(s=>s.status===k).length,sum=el("p","sum"),no=L.filter(s=>!s.agreed&&s.status!=="done").length;
     sec.append(el("h1","",p.title),el("p","big",headline(L)));
     sum.append([[n("running"),"running"],[n("done"),"done"],[n("planned"),"to go"]].filter(x=>x[0]).map(x=>x.join(" ")).join(" · "));
-    const stuck=L.filter(s=>s.state==="blocked"&&!s.ask).length,asks=L.filter(s=>s.ask&&s.state!=="done");if(stuck)sum.append(" · ",el("span","warn",stuck+" stuck"));if(no)sum.append(" · ",el("span","warn",no+" not agreed"));
+    const stuck=L.filter(s=>s.status==="stuck"&&!s.question).length,asks=L.filter(s=>s.question&&s.status!=="done");if(stuck)sum.append(" · ",el("span","warn",stuck+" stuck"));if(no)sum.append(" · ",el("span","warn",no+" not agreed"));
     const G=lanes(L),box=el("div","steps");box.G=G;box.style.paddingLeft=G.n*20+6+"px";box.append(document.createElementNS("http://www.w3.org/2000/svg","svg"));
-    L.forEach(s=>row(s,box,draw));sec.append(sum);if(asks.length){const a=el("div","ask");a.append(el("b","","Needs your input"));asks.forEach(s=>{const d=el("div","",s.name+": "+s.ask+" ");if(/^https:\/\//.test(s.askUrl||"")){const k=el("a","","Answer");k.href=s.askUrl;d.append(k)}a.append(d)});sec.append(a)}sec.append(box);main.append(sec);rail(box,G);ro.observe(box)}
-  const last=Math.max(...[...plans,...steps].map(x=>ms(x.updatedAt))),m=Math.round((now-last)/6e4),old=m>=180&&steps.some(s=>s.state==="running");
-  $("foot").replaceChildren(el("span",old?"warn":"",last>0?`Updated ${m<1?"just now":m<60?m+" min ago":m<2880?Math.round(m/60)+" h ago":Math.round(m/1440)+" days ago"}`:""),steps.some(s=>s.state==="running"&&!num(s.total))?". Striped bar: expected progress, from the clock.":"");
+    L.forEach(s=>row(s,box,draw));sec.append(sum);if(asks.length){const a=el("div","ask");a.append(el("b","","Needs your input"));asks.forEach(s=>{const d=el("div","",s.name+": "+s.question);a.append(d)});sec.append(a)}sec.append(box);main.append(sec);rail(box,G);ro.observe(box)}
+  const S=all.flatMap(x=>x[1]),last=Math.max(...plans.map(x=>ms(x.updated))),m=Math.round((now-last)/6e4),old=m>=180&&S.some(s=>s.status==="running");
+  $("foot").replaceChildren(el("span",old?"warn":"",last>0?`Updated ${m<1?"just now":m<60?m+" min ago":m<2880?Math.round(m/60)+" h ago":Math.round(m/1440)+" days ago"}`:""),S.some(s=>s.status==="running"&&!s.total)?". Striped bar: expected progress, from the clock.":"");
   if(keep)$(keep)?.focus()}
-const fail=t=>{if(!plans||!steps)$("main").replaceChildren(el("p","",t))};
+const fail=t=>{if(!plans)$("main").replaceChildren(el("p","",t))};
 (async()=>{
   const timer=setTimeout(()=>fail("Still can't reach the saved status. Reload to try again."),1e4);
   const db=await window.claude?.use?.("db");if(!db){clearTimeout(timer);return fail("Sign in to Claude to see the live status.")}
-  const sub=(c,f)=>db.collection(c).onSnapshot(q=>{f(q.docs.map(d=>({...d.data(),id:d.id})));if(plans&&steps)clearTimeout(timer);draw()},()=>fail("Couldn't load the status. Reload to try again."));
-  sub("plans",x=>plans=x.filter(p=>!p.archived).sort((a,b)=>num(a.order)-num(b.order)));sub("steps",x=>steps=x)})();
+  db.collection("plans").onSnapshot(q=>{clearTimeout(timer);plans=q.docs.map(d=>({...d.data(),id:d.id}));draw()},()=>fail("Couldn't load the status. Reload to try again."))})();
 setInterval(draw,3e4);
 document.fonts?.ready.then(draw);
 }
