@@ -81,7 +81,7 @@ The page uses the hours, start time and count to draw the progress bar and work 
 Use the user's "Plans and progress" page if they have one. Otherwise, set one up from [assets/page.html](assets/page.html) ([copy on GitHub](https://raw.githubusercontent.com/comadan/skills/main/planning/track-work/assets/page.html)):
 
 - **Claude artifact:** publish the page, then turn on its database with these rules, so that anyone who can open the page can read the plans and only the owner can change them: `{"db": {"rules": [{"path": "plans", "read": "view", "write": "owner"}]}}`
-- **Anywhere else:** put the page and `plans.json` in one folder, and serve the folder with any web server, like `python3 -m http.server`.
+- **Anywhere else:** put the page and `plans.json` in one folder, and serve the folder with any web server, like `python3 -m http.server --bind 127.0.0.1`.
 
 ### 2. Add the plan
 
