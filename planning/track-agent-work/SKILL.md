@@ -1,9 +1,9 @@
 ---
-name: track-work
+name: track-agent-work
 description: Keeps a live page of a plan's steps, showing what the user agreed to, progress, time left, and questions for the user. The coordinating agent updates the page as subagents report back. Use whenever work has multiple steps that might take a while to finish, or when the user asks for the plan or status of that work. Not for a quick task.
 ---
 
-# Track work
+# Track agent work
 
 ## How it works
 
@@ -124,7 +124,7 @@ The plan can also have `branches`, and `repeat` can have `details`, to say what 
 
 ### 1. Set up the page
 
-Use the project's "Plan and progress" page if it has one. Otherwise, set one up from [assets/page.html](assets/page.html) ([copy on GitHub](https://raw.githubusercontent.com/comadan/skills/main/planning/track-work/assets/page.html)):
+Use the project's "Plan and progress" page if it has one. Otherwise, set one up from [assets/page.html](assets/page.html) ([copy on GitHub](https://raw.githubusercontent.com/comadan/skills/main/planning/track-agent-work/assets/page.html)):
 
 - **Claude artifact:** publish the page, then turn on its database with these rules, so that anyone who can open the page can read the plan and only the owner can change it: `{"db": {"rules": [{"path": "plans", "read": "view", "write": "owner"}]}}`
 - **Anywhere else:** put the page, as `index.html`, and `plans.json` in one folder, and serve the folder with any web server, like `python3 -m http.server --bind 127.0.0.1`.
