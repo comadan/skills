@@ -234,10 +234,10 @@ const half = x => {
   return (Math.floor(r) || r % 1 ? "" : "0") + (Math.floor(r) || "") + (r % 1 ? "½" : "");
 };
 const range = (a, b) => {
-  if (b < 1) return a * 60 < 5 ? `under ${Math.max(5, Math.ceil(b * 12) * 5)} min` : `${Math.round(a * 12) * 5}–${Math.ceil(b * 12) * 5} min`;
-  if (a < 0.25) return `under ${half(b)} hour${b > 1 ? "s" : ""}`;
-  const x = half(a), y = half(b);
-  return (x === y ? x : `${x}–${y}`) + (y === "1" || y === "½" ? " hour" : " hours");
+  const between = (x, y) => (x === y ? x : `${x}–${y}`);
+  if (b < 1) return (a * 60 < 5 ? `under ${Math.max(5, Math.ceil(b * 12) * 5)}` : between(Math.round(a * 12) * 5, Math.ceil(b * 12) * 5)) + " min";
+  const y = half(b);
+  return (a < 0.25 ? "under " + y : between(half(a), y)) + (y === "1" ? " hour" : " hours");
 };
 const roughly = hours => (hours < 1 ? Math.max(5, Math.round(hours * 12) * 5) + " min" : plural(Math.round(hours), "hour"));
 const day = t => {
@@ -250,12 +250,16 @@ const day = t => {
 // ---- Working out a plan
 
 // Returns the plan's steps in time order (what's done, then what's running, then what comes next), with everything the views need.
-// Steps that belong to an option the user didn't choose are left out.
-function derive(plan, now) {
-  const saved = plan.steps || [], decisions = saved.filter(s => s.options);
+// Steps that belong to an option the user didn't choose are left out. For decisions that are still open, choices says which option to assume.
+function derive(plan, now, choices = {}) {
+  const count = {};
+  const saved = plan.steps.map((s, i) => {
+    const name = s.name || "Step " + (i + 1), options = (s.options || s.chosen) && list(s.options || s.chosen), nth = (count[name] = (count[name] || 0) + 1);
+    return { ...s, name, id: name, i, key: `${plan.id}-${name}-${nth}`, branch: s.branch || "", options, status: s.chosen ? "done" : s.status || "planned" };
+  });
+  const decisions = saved.filter(s => s.options), chosen = d => d.chosen || choices[d.name];
   const waiting = saved
-    .map((s, i) => ({ ...s, id: s.name, i, key: plan.id + "-" + i, branch: s.branch || "" }))
-    .filter(s => !s.if || decisions.every(d => !d.options.includes(s.if) || !d.chosen || d.chosen === s.if));
+    .filter(s => !s.if || decisions.every(d => !d.options.includes(s.if) || !chosen(d) || chosen(d) === s.if));
   const known = new Set(waiting.map(s => s.id)), byName = {}, steps = [];
   for (const s of waiting) {
     s.needs = list(s.after).filter(i => known.has(i) && i !== s.id);
@@ -315,6 +319,7 @@ function timeLeft(s, plan, now) {
   s.low = number(hours[0]);
   s.high = Math.max(s.low, number(hours[1]));
   s.counted = total > 0;
+  s.timed = s.high > 0;
   s.part =
     s.status === "done" ? 1
     : s.counted ? Math.min(1, count / total)
@@ -326,14 +331,16 @@ function timeLeft(s, plan, now) {
   if (!running) return;
   s.least = Math.max(0, s.low - spent);
   s.most = s.high - spent;
-  if (s.counted && s.part >= 0.05) {
-    const spentAtCount = plan.updated ? (time(plan.updated) - time(s.started)) / HOUR : spent, left = spentAtCount / s.part - spent;
+  const spentAtCount = !s.started ? 0 : plan.updated ? (time(plan.updated) - time(s.started)) / HOUR : spent;
+  if (s.counted && s.part >= 0.05 && spentAtCount > 0) {
+    const left = spentAtCount / s.part - spent;
+    s.timed = true;
     s.least = Math.max(0, left * 0.85);
     s.most = Math.max(0.1, left * 1.15);
   }
-  s.late = s.most <= 0;
+  s.late = s.timed && s.most <= 0;
   s.over = -s.most;
-  if (s.late) s.most = 0;
+  s.most = Math.max(0, s.most);
 }
 
 // A loop's last step has "repeat". This finds the loop's steps, and adds the rounds that might still come to the latest finish.
@@ -397,6 +404,7 @@ const rounds = s => (roundOf(s.repeat) ? capital(roundOf(s.repeat)) + (s.repeat.
 const left = s =>
   s.status === "done" ? "Done"
   : s.options ? "Decision"
+  : !s.timed ? capital(s.status)
   : s.late ? roughly(s.over) + " over"
   : s.status === "running" ? range(s.least, s.most) + " left"
   : range(s.least, s.most);
@@ -411,6 +419,7 @@ function details(s, ui) {
   if (!s.agreed && s.status === "planned") p("We won’t start this step until you approve it. You can answer in the chat, or comment here if you’d change something.");
   if (waits.length) p(`Waits for ${shortList(waits.map(x => x.name))}.`);
   if (repeat) p(`↻ ${repeat.from && repeat.from !== s.id ? "Back to " + repeat.from : "Repeats"}${repeat.until ? " until " + repeat.until : ""}.` + (repeat.round && s.status !== "done" ? ` This is ${roundOf(repeat)}.` : ""));
+  if (repeat && !s.groups.includes("loop:" + s.id)) paragraphs(repeat.details).forEach(p);
   if (s.status !== "done" && s.high && !s.options) p(s.late ? `We expected this step to take ${range(s.low, s.high)}, and it has taken ${roughly(s.high + s.over)} so far.` : `This step should take ${range(s.low, s.high)} in total.`);
   if (s.branch && !isOn(ui, s.branch)) {
     const line = el("p", "", "Part of ");
@@ -553,11 +562,12 @@ function lineEvents(ui, box, svg) {
     const r = box.getBoundingClientRect();
     show(keyAt(e), e.clientX - r.left, e.clientY - r.top);
   };
-  svg.onfocusin = e => {
+  svg.addEventListener("focusin", e => {
     const r = box.getBoundingClientRect(), t = e.target.getBoundingClientRect();
     if (e.target.matches("[data-b]:focus-visible")) show(keyAt(e), t.right - r.left, t.top - r.top + 20);
-  };
-  svg.onpointerleave = svg.onfocusout = hide;
+  });
+  svg.addEventListener("focusout", hide);
+  svg.onpointerleave = hide;
   const act = e => {
     const step = e.target.dataset.s, key = keyAt(e);
     if (step) byId("s-" + step).dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: wantsMore(e) }));
@@ -570,8 +580,19 @@ function lineEvents(ui, box, svg) {
     act(e);
   };
 }
-// Views that depend on their size get a resized function.
-const resizes = new ResizeObserver(entries => entries.forEach(e => e.target.resized()));
+// Calls f when a view's size changes. The observer also reports each view once when it starts, which needs no redraw.
+const sizeOf = e => `${e.clientWidth} ${e.clientHeight}`;
+const resizes = new ResizeObserver(entries => {
+  for (const { target } of entries) {
+    if (target.size === sizeOf(target)) continue;
+    target.resized();
+    target.size = sizeOf(target);
+  }
+});
+function onResize(view, f) {
+  Object.assign(view, { resized: f, size: sizeOf(view) });
+  resizes.observe(view);
+}
 
 // ---- Parts the views share
 
@@ -634,7 +655,7 @@ function row(ui, s, onclick) {
     if (under) mid.append(el("span", "count", under));
     if (needsYou(s)) say(" " + capital(need(s)), true);
   } else if (s.status === "done") {
-    if (s.chosen) say(`Chose ${s.chosen}, not ${joined(s.options.filter(o => o !== s.chosen), "or")}`);
+    if (s.chosen) say("Chose " + [s.chosen, joined(s.options.filter(o => o !== s.chosen), "or")].filter(Boolean).join(", not "));
   } else if (needsYou(s)) say(capital(need(s)), true);
   else if (s.status === "stuck") say("Stuck", true);
   else {
@@ -679,9 +700,10 @@ function stepsView(ui) {
     if (open.has(s.key)) box.append(details(s, ui));
   }
   section.append(box);
-  box.resized = () => drawRail(ui, box, svg, lanes, loops, laneWidth);
-  box.resized();
-  resizes.observe(box);
+  const rail = () => drawRail(ui, box, svg, lanes, loops, laneWidth);
+  rail();
+  lineEvents(ui, box, svg);
+  onResize(box, rail);
 }
 // Selected branches, lines and loops move up together, below the steps their lines come from. Steps selected one by one stay where they are.
 function selectedFirst({ steps, selected }) {
@@ -723,7 +745,6 @@ function drawRail(ui, box, svg, { at, edges, count }, loops, laneWidth) {
     if (!lit) draws(svg, "circle", { cx: X(lane), cy: ys[r], r: 7, style: "fill:var(--bg)" });
     drawDot(ui.steps, draws(svg, "g", lit ? {} : { class: "off" }), X(lane), ys[r], step, { "data-s": step.key, ...(step.branch && { "data-b": step.branch }) });
   }
-  lineEvents(ui, box, svg);
 }
 // The line between two steps without a branch belongs to the first one's line if the work goes straight on from there.
 const lineOf = (p, s) => (p.goesOn ? p.line : s.line);
@@ -873,9 +894,8 @@ function timelineView(ui, now) {
     tip.style.top = e.clientY - r.top - 26 + "px";
   };
   chart.onpointerleave = () => chart.querySelector(".tip")?.remove();
-  chart.resized = () => fitTitles(chart);
-  chart.resized();
-  resizes.observe(chart);
+  fitTitles(chart);
+  onResize(chart, () => fitTitles(chart));
 }
 function timelineBar(ui, s, rowLit) {
   const key = "step:" + s.id, hot = needsYou(s) || s.status === "stuck";
@@ -968,6 +988,7 @@ function flowView(ui) {
   const picked = ui.selected ? steps.filter(s => isLit(ui, s)) : [];
   chart.picked = picked.length * (NOTE + NOTE_GAP) <= box.clientWidth + NOTE_GAP ? picked : [];
   drawFlow(chart);
+  lineEvents(ui, box, chart.group);
   moveAndZoom(chart, picked);
   return !!chart.picked.length;
 }
@@ -1046,7 +1067,6 @@ function drawFlow(chart) {
     draws(g, "text", { x: at[0], y: at[1] }).textContent = text;
   }
   for (const s of steps) drawFlowStep(chart, s);
-  lineEvents(ui, box, svg);
 }
 function drawFlowLines({ ui, steps, group: svg, X, Y, step }) {
   const group = lineGroups(ui, svg), near = ui.selected?.filter(key => isBranch(key) || /^(step|shared):/.test(key)) || [];
@@ -1166,11 +1186,10 @@ function moveAndZoom(chart, picked) {
   ui.revealed = selection;
   place();
   Object.assign(box, { zoomBy, showAll });
-  box.resized = () => {
+  onResize(box, () => {
     drawFlow(chart);
     place();
-  };
-  resizes.observe(box);
+  });
   group.addEventListener("focusin", e => {
     const s = chart.steps.find(s => "m-" + s.key === e.target.id);
     if (!s || !e.target.matches(":focus-visible")) return;
@@ -1254,12 +1273,22 @@ function ignoreClick() {
 // ---- The whole page
 
 let plans = null;
+// Redrawing replaces what's under the pointer, so an update waits until a click or a drag ends.
+let pressed = false, waiting = false;
+const drawSoon = () => (pressed ? (waiting = true) : draw());
+addEventListener("pointerdown", () => (pressed = true), true);
+for (const type of ["pointerup", "pointercancel"])
+  addEventListener(type, () => {
+    pressed = false;
+    if (waiting) setTimeout(() => pressed || draw());
+  }, true);
 function draw() {
   if (!plans) return;
+  waiting = false;
   const now = Date.now(), main = byId("main"), focused = document.activeElement?.id;
   main.replaceChildren();
   resizes.disconnect();
-  const all = plans.map(plan => ({ plan, steps: derive(plan, now) })).filter(p => p.steps.length);
+  const all = plans.map(plan => ({ plan, steps: derive(plan, now) }));
   if (!all.length) main.append(el("p", "big", "Nothing planned"));
   // Finished plans go last.
   all.sort((a, b) => allDone(a.steps) - allDone(b.steps) || String(a.plan.title).localeCompare(b.plan.title));
@@ -1270,23 +1299,30 @@ function draw() {
     ui.selected = ui.selected?.filter(key => steps.some(s => isIn(s, key))) || null;
     if (!ui.selected?.length) Object.assign(ui, { selected: null, only: false });
     main.append(ui.section);
-    drawPlan(ui, now);
+    try {
+      drawPlan(ui, now);
+    } catch (e) {
+      console.error(e);
+      ui.section.append(el("p", "warn", "Part of this plan couldn’t be drawn. Check its saved JSON."));
+    }
   }
-  drawFooter(all.flatMap(p => p.steps), now);
-  if (focused) byId(focused)?.focus();
+  drawFooter(all, now);
+  if (focused) byId(focused)?.focus({ preventScroll: true });
 }
 function drawPlan(ui, now) {
   const { plan, steps, section } = ui, many = steps.length > 1;
+  const toggle = () => {
+    flip(open, ui.id);
+    draw();
+  };
   if (allDone(steps) && !open.has(ui.id)) {
-    const b = button("s-" + ui.id, "row done", null, () => {
-      open.add(ui.id);
-      draw();
-    });
+    const b = button("s-" + ui.id, "row done", null, toggle);
     b.append(el("span", "name", plan.title), el("span"), el("span", "time", "Done"));
     return section.append(b);
   }
   if (!many) ui.view = "steps";
   drawSummary(ui, now);
+  if (allDone(steps)) section.querySelector(".sum.last").append(" · ", button("s-" + ui.id, "link", "Close", toggle));
   if (many) {
     section.append(toolbar(ui));
     const heading = ui.selected ? selectionHeading(ui) : hint(ui);
@@ -1377,7 +1413,7 @@ function selectionHeading(ui) {
   let parts;
   if (key.startsWith("step:")) parts = [left(some[0])];
   else if (key === "you:") {
-    const inputs = some.filter(asks).length, approvals = some.length - inputs;
+    const inputs = some.filter(asks).length, approvals = some.filter(s => isIn(s, "you:approval")).length;
     parts = [[inputs && plural(inputs, "input"), approvals && plural(approvals, "approval")].filter(Boolean).join(", ")];
   } else if (key.startsWith("you:")) parts = [plural(some.length, "step")];
   else {
@@ -1389,10 +1425,13 @@ function selectionHeading(ui) {
   heading.append(title, says, only, button("b-" + ui.id + "all", "link", "Show all", () => clear(ui)));
   return heading;
 }
-function drawFooter(steps, now) {
-  const last = Math.max(...plans.map(p => time(p.updated))), minutes = Math.round((now - last) / 6e4), running = steps.filter(s => s.status === "running");
+function drawFooter(all, now) {
+  // A plan with a running step should be updated often, so the oldest of those counts. With several plans, say which one it is.
+  const running = steps => steps.some(s => s.status === "running"), age = p => now - time(p.plan.updated), byAge = [...all].filter(p => p.plan.updated).sort((a, b) => age(b) - age(a));
+  const stale = byAge.find(p => running(p.steps) && age(p) >= 3 * HOUR), shown = stale || byAge.at(-1), minutes = shown ? Math.round(age(shown) / 6e4) : 0;
   const ago = minutes < 1 ? "just now" : minutes < 60 ? minutes + " min ago" : minutes < 2880 ? Math.round(minutes / 60) + " h ago" : Math.round(minutes / 1440) + " days ago";
-  byId("foot").replaceChildren(el("span", minutes >= 180 && running.length ? "warn" : "", last > 0 ? "Updated " + ago : ""), running.some(s => !s.counted) ? ". Striped bar: expected progress, from the clock." : "");
+  const text = !shown ? "" : stale && all.length > 1 ? `${stale.plan.title} was last updated ${ago}` : "Updated " + ago, guessed = all.some(p => p.steps.some(s => s.status === "running" && !s.counted));
+  byId("foot").replaceChildren(el("span", stale ? "warn" : "", text), guessed ? ". Striped bar: expected progress, from the clock." : "");
 }
 
 // ---- Loading the plans
@@ -1405,16 +1444,19 @@ function drawFooter(steps, now) {
   const show = saved => {
     clearTimeout(slow);
     plans = saved.flatMap(unwrap);
-    draw();
+    drawSoon();
   };
   const db = await window.claude?.use?.("db");
   if (db) return db.collection("plans").onSnapshot(q => show(q.docs.map(d => ({ ...d.data(), id: d.id }))), () => fail("Couldn't load the status. Reload to try again."));
   // Outside Claude: read plans.json next to this page, as {"short-name": plan}.
+  let last;
   const load = async () => {
     try {
       const r = await fetch("plans.json", { cache: "no-store" });
       if (!r.ok) throw 0;
-      show(Object.entries(await r.json()).map(([id, p]) => ({ ...p, id })));
+      const text = await r.text();
+      if (text !== last) show(Object.entries(JSON.parse(text)).map(([id, p]) => ({ ...p, id })));
+      last = text;
     } catch {
       clearTimeout(slow);
       fail(window.claude ? "Sign in to Claude to see the live status." : "Couldn't load plans.json. It should be next to this page, on a web server.");
@@ -1423,8 +1465,9 @@ function drawFooter(steps, now) {
   load();
   setInterval(load, 15e3);
 })();
-setInterval(draw, 3e4);
-document.fonts?.ready.then(draw);
+// The times change with the clock, but don't clear text that someone is selecting.
+setInterval(() => getSelection().isCollapsed && drawSoon(), 3e4);
+document.fonts?.ready.then(drawSoon);
 
 // ---- Clicks and keys for the whole page
 
@@ -1432,7 +1475,7 @@ document.fonts?.ready.then(draw);
 const main = byId("main"), NEAR = 80, SELECTABLE = "[data-b], [data-s], .st, .gb, .lb, .row, .needs";
 main.onclick = () => {};
 addEventListener("click", e => {
-  if (e.target.closest("button, a, .more, .tools, .pickd, .below, .about, .ask, .st, .note, [data-b], [data-s], header") || !getSelection().isCollapsed) return;
+  if (e.target.closest("button, a, .more, .tools, .pickd, .below, .about, .ask, .st, .note, [data-b], [data-s]") || !getSelection().isCollapsed) return;
   for (const ui of Object.values(uis)) {
     const r = ui.section.querySelector(".steps, .gantt, .map")?.getBoundingClientRect();
     if (ui.selected && r && e.clientX > r.left - NEAR && e.clientX < r.right + NEAR && e.clientY > r.top - NEAR && e.clientY < r.bottom + NEAR) clear(ui);
@@ -1454,7 +1497,11 @@ main.addEventListener("pointerdown", e => {
     stop();
     if (!e.target.isConnected) return;
     e.target.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
-    addEventListener("pointerup", ignoreClick, { once: true });
+    const lifted = x => {
+      if (x.type === "pointerup") ignoreClick();
+      for (const type of ["pointerup", "pointercancel"]) removeEventListener(type, lifted);
+    };
+    for (const type of ["pointerup", "pointercancel"]) addEventListener(type, lifted);
   }, 450);
   ends.forEach(type => addEventListener(type, stop));
 });

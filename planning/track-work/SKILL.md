@@ -91,9 +91,9 @@ The page works out the progress bars and the likely finish from the hours, start
 Most plans only need the fields above. Use these when the work really splits, waits on a choice, or repeats. Don't add steps or branches just to fill a view.
 
 - **Branch:** the name of the line of work a step belongs to, like "Website", when several lines run at the same time. Steps before the work splits, or after it comes back together, don't have one.
-- **Options:** the choices, on a step where the user picks one. When they pick, save it as `chosen`.
+- **Options:** the choices, on a step where the user picks one. When they pick, save it as `chosen`, which also marks the step as done.
 - **If:** the option a step depends on. The page removes the step if the user picks another one.
-- **Repeat:** on the last step of a loop, how the loop works. When a new round starts, raise `round` and update the steps in the loop.
+- **Repeat:** on the last step of a loop, how the loop works. The hours of its steps are for one round. When a new round starts, raise `round` and update the steps in the loop.
 
 The plan can also have `branches`, and `repeat` can have `details`, to say what a branch or a loop is for. Here are these fields, with the rest of each step left out:
 
@@ -127,7 +127,7 @@ The plan can also have `branches`, and `repeat` can have `details`, to say what 
 Use the project's "Plan and progress" page if it has one. Otherwise, set one up from [assets/page.html](assets/page.html) ([copy on GitHub](https://raw.githubusercontent.com/comadan/skills/main/planning/track-work/assets/page.html)):
 
 - **Claude artifact:** publish the page, then turn on its database with these rules, so that anyone who can open the page can read the plan and only the owner can change it: `{"db": {"rules": [{"path": "plans", "read": "view", "write": "owner"}]}}`
-- **Anywhere else:** put the page and `plans.json` in one folder, and serve the folder with any web server, like `python3 -m http.server --bind 127.0.0.1`.
+- **Anywhere else:** put the page, as `index.html`, and `plans.json` in one folder, and serve the folder with any web server, like `python3 -m http.server --bind 127.0.0.1`.
 
 Keep the page's link where the next agent will find it.
 
