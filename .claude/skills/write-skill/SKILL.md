@@ -30,6 +30,7 @@ Key questions:
 * what is the skill for?
 * why is it needed?
 * when should the skill be invoked? when should it not be invoked?
+* which agents and tools should it work with?
 * how will we know the skill is working
 * what has gone wrong before, or would be costly to get wrong?
 
@@ -60,11 +61,18 @@ After the first draft, step back and ask what you and the user have not thought 
 
 ### 5. Edit it down
 
-Reread the draft one sentence at a time and cut any that repeats another, is unnecessary, or that the agent would follow without being told. Do this again after each revision.
+Reread the draft one sentence at a time and cut any that repeats another, is unnecessary, or that the agent would follow without being told. Then check that the skill is:
+
+- **Understandable in one read**: if it has its own terms, data, or moving parts, it starts with a short overview of how it works. Each instruction makes sense on its own or from what came before it.
+- **Simple in design**: many exceptions, limits, or fields usually mean the design is too complicated. Simplify the design, not only the wording.
+- **Concrete**: replace vague advice with something the agent can act on, or cut it.
+- **Plainly worded**: combine sentences that can be one simple sentence.
+
+Do this again after each revision.
 
 ### 6. Share versions and get feedback
 
-Write two or three versions that differ in a way that matters, such as how much they specify or how they approach the task. Tell the user how they differ and which one you recommend. Revise based on the feedback, and return to the interview if it raises new questions.
+Write two or three versions that differ in a way that matters, such as how much they specify or how they approach the task. Share them where the user can comment on specific lines, and tell the user how they differ and which one you recommend. Treat each comment as a pattern and fix it throughout the skill, then repeat step 5. Return to the interview if it raises new questions.
 
 ### 7. Test with the user
 
