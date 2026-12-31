@@ -9,7 +9,7 @@ description: Keeps a live page of a plan's steps, showing what the user agreed t
 
 The user follows the work on a web page, an artifact called "Plans and progress". For each plan, the page lists the steps in order, with what's done, what's running, how much time is left, and any question for the user. The goal is for the user to understand the status in a few seconds.
 
-The plans are saved in a small database that belongs to the page. When a saved plan changes, the page shows the change by itself. After the page is set up, updating the status only means saving the plan again.
+The plans are saved in a small database that claude.ai stores with the page. Agents read and change it with their artifact tools. When a saved plan changes, the page shows the change by itself. After the page is set up, updating the status only means saving the plan again.
 
 One agent, the coordinator, saves every change. The coordinator is the agent that hands out the work. Subagents report to the coordinator when they start, finish or get stuck, and how far along they are. With only one agent saving, two agents can't overwrite each other's updates. An agent working alone is its own coordinator.
 
