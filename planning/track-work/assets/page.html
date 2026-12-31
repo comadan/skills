@@ -88,12 +88,12 @@ function row(s,box,again){
   if(s.question&&s.status!=="done")mid.append(el("span","ok warn","Needs your input"));
   if(s.status==="stuck"&&!s.question)mid.append(el("span","ok warn","Stuck"));
   else if(s.status==="running"){if(s.question)mid.replaceChildren();const t=el("span","bar"),i=el("i",s.counted?"":"guess");t.style.display="block";i.style.width=100*s.f+"%";t.append(i);mid.append(t);
-    if(s.progress)mid.append(el("span","cnt",s.progress));if(!s.agreed)mid.append(el("span","ok warn"," Not agreed yet"))}
-  else if(s.status!=="done"&&!s.question)mid.append(s.agreed?el("span","ok","✓ Agreed"):el("span","ok warn","Not agreed yet"));
+    if(s.progress)mid.append(el("span","cnt",s.progress));if(!s.agreed)mid.append(el("span","ok warn"," Needs your OK"))}
+  else if(s.status!=="done"&&!s.question)mid.append(s.agreed?el("span","ok","✓ You agreed to this"):el("span","ok warn","Needs your OK"));
   b.append(mid,el("span","time",s.status==="done"?"Done":s.late?"Overdue":s.status==="running"?span(s.a,s.b)+" left":span(s.a,s.b)));box.append(b);
   if(open.has(s.key)){const d=el("div","more");
     paras(s.details).forEach(x=>d.append(el("p","",x)));
-    d.append(el("p","",(s.agreed?"Agreed.":"Not agreed yet.")+(s.status!=="done"&&s.high?` Estimated at ${span(s.low,s.high)} in total.`:"")));
+    if(s.status!=="done"&&s.high)d.append(el("p","",`This step should take ${span(s.low,s.high)} in total.`));
     box.append(d)}}
 function draw(){
   if(!plans)return;const now=Date.now(),main=$("main"),keep=document.activeElement?.id;main.replaceChildren();ro.disconnect();
@@ -110,7 +110,7 @@ function draw(){
     if(!fin(L)){const t=[];if(st<now)t.push(now-st<36e5?"started under 1 h ago":Math.round((now-st)/H)+" h so far");if(ph.length)t.push("first estimate "+span(ph[0],Math.max(ph[0],ph[1]||0)));if(t.length)big.append(el("span",""," · "+t.join(" · ")))}
     sec.append(big);
     sum.append([[n("running"),"running"],[n("done"),"done"],[n("planned"),"to go"]].filter(x=>x[0]).map(x=>x.join(" ")).join(" · "));
-    const stuck=L.filter(s=>s.status==="stuck"&&!s.question).length,asks=L.filter(s=>s.question&&s.status!=="done");if(stuck)sum.append(" · ",el("span","warn",stuck+" stuck"));if(no)sum.append(" · ",el("span","warn",no+" not agreed"));
+    const stuck=L.filter(s=>s.status==="stuck"&&!s.question).length,asks=L.filter(s=>s.question&&s.status!=="done");if(stuck)sum.append(" · ",el("span","warn",stuck+" stuck"));if(no)sum.append(" · ",el("span","warn",no+(no===1?" needs":" need")+" your OK"));
     const G=lanes(L),box=el("div","steps");box.G=G;box.style.paddingLeft=G.n*20+6+"px";box.append(document.createElementNS("http://www.w3.org/2000/svg","svg"));
     L.forEach(s=>row(s,box,draw));sec.append(sum);if(asks.length){const a=el("div","ask");a.append(el("b","","Needs your input"));asks.forEach(s=>{const d=el("div","",s.name+": "+s.question);a.append(d)});sec.append(a)}sec.append(box);main.append(sec);rail(box,G);ro.observe(box)}
   const S=all.flatMap(x=>x[1]),last=Math.max(...plans.map(x=>ms(x.updated))),m=Math.round((now-last)/6e4),old=m>=180&&S.some(s=>s.status==="running");
