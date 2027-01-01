@@ -1085,12 +1085,16 @@ function drawFlow(chart) {
 }
 function drawFlowLines({ ui, steps, group: svg, X, Y, step }) {
   const group = lineGroups(ui, svg), near = ui.selected?.filter(key => isBranch(key) || /^(step|shared):/.test(key)) || [];
+  // Whether the line from p to s would run through another step at this height.
+  const inWay = (p, s, y) => steps.some(o => Y(o) === y && X(o) > X(p) && X(o) < X(s));
   for (const s of steps)
     for (const p of s.needs.map(i => steps.byName[i])) {
       const x = X(p), y = Y(p), u = X(s), v = Y(s), k = Math.min(step * 0.55, (u - x) / 2), starts = startsBranch(steps, s), branch = starts ? s.branch : p.branch || s.branch;
+      // A line moves to its target's row right away, or just before the target if that keeps it clear of the steps between.
+      const early = starts || (!p.branch && (!inWay(p, s, v) || inWay(p, s, y)));
       const d =
         y === v ? `M${x} ${y}H${u}`
-        : starts || !p.branch ? `M${x} ${y}C${x + k} ${y} ${x + step - k} ${v} ${x + step} ${v}H${u}`
+        : early ? `M${x} ${y}C${x + k} ${y} ${x + step - k} ${v} ${x + step} ${v}H${u}`
         : `M${x} ${y}H${u - step}C${u - step + k} ${y} ${u - k} ${v} ${u} ${v}`;
       if (isDrawn(steps, p, s)) {
         drawLine(ui, group(branch || lineOf(p, s) || ""), d, p, s, branch, 20);
@@ -1112,7 +1116,7 @@ function drawFlowStep(chart, s) {
     if (lines.at(-1) && longer.length >= Math.min(step, 112) / 7.4) lines.push(word);
     else lines[lines.length - 1] = longer;
   }
-  lines.splice(3);
+  if (lines.length > 3) lines.splice(2, Infinity, lines[2].replace(/[\s,.;:]+$/, "") + "…");
   if (needsYou(s)) lines.push(need(s));
   textEnd[s.key] = y + 20 + lines.length * 15;
   draws(g, "rect", { x: x - 42, y: y + 12, width: 84, height: 6 + lines.length * 15, fill: "transparent" });
