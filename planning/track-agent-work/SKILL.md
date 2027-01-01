@@ -90,7 +90,7 @@ The page works out the progress bars and the likely finish from the hours, start
 
 Most plans only need the fields above. Use these when the work really splits, waits on a choice, or repeats. Don't add steps or branches just to fill a view.
 
-- **Branch:** the name of the line of work a step belongs to, like "Website", when several lines run at the same time. Steps before the work splits, or after it comes back together, don't have one.
+- **Branch:** the name of the line of work a step belongs to, like "Website", when several lines run at the same time. It gives the line a name, a color and a row in the timeline. Steps before the work splits, or after it comes back together, don't have one.
 - **Options:** the choices, on a step where the user picks one. When they pick, save it as `chosen`, which also marks the step as done.
 - **If:** the option a step depends on. The page removes the step if the user picks another one.
 - **Repeat:** on the last step of a loop, how the loop works. The hours of its steps are for one round. When a new round starts, raise `round` and update the steps in the loop.
