@@ -148,7 +148,7 @@ Ask each subagent to report when it starts, finishes or gets stuck, and to inclu
 
 For a long-running process, get the count from its logs or output files.
 
-Update the plan before starting new work the user asks for, and whenever a step starts, finishes or changes. Don't wait until the end or until the user asks. During a long step, update it at least every few hours. Each time, read the saved plan, change the steps that moved, set `updated` to the current time in UTC, and save it. If a step will finish outside its hours, change the hours too. If you add a step, also link the later steps that need it.
+Add each new chunk of work to the plan before starting it, whether the user asked for it or you found it's needed. Update the plan when a step starts, finishes or gets stuck. Don't wait until the end or until the user asks. During a long step, update it at least every few hours. Each time, read the saved plan, change the steps that moved, set `updated` to the current time in UTC, and save it. If a step will finish outside its hours, change the hours too. If you add a step, also link the later steps that need it.
 
 ### 5. Ask for feedback
 
