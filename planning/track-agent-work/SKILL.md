@@ -42,7 +42,7 @@ Each step has:
 - **Name:** a few words that say what gets done
 - **Status:** planned, running, stuck or done
 - **Agreed:** whether the user said yes to this step
-- **After:** the earlier steps that have to finish first
+- **After:** the earlier steps it needs results from
 - **Hours:** the shortest and longest time the whole step should take
 - **Started:** when work on it began
 
@@ -133,7 +133,7 @@ Keep the page's link where the next agent will find it.
 
 ### 2. Add the plan
 
-Break the work into the steps the user would ask about, and put smaller tasks in the details. Give the plan a short name, fill in the template in [assets/plans.json](assets/plans.json), and save it.
+Break the work into the steps the user would ask about, and put smaller tasks in the details. Link each step to the ones it needs, because a step with no links looks separate from the rest of the work. Give the plan a short name, fill in the template in [assets/plans.json](assets/plans.json), and save it.
 
 - **Claude artifact:** save it in the database as `plans/<short-name>`.
 - **Anywhere else:** add it to `plans.json` under its short name: `{"<short-name>": <plan>}`.
@@ -148,7 +148,7 @@ Ask each subagent to report when it starts, finishes or gets stuck, and to inclu
 
 For a long-running process, get the count from its logs or output files.
 
-After each report, and at least every few hours while a step is running, read the saved plan, change the steps that moved, set `updated` to the current time in UTC, and save it. If a step will finish outside its hours, change the hours too.
+After each report, and at least every few hours while a step is running, read the saved plan, change the steps that moved, set `updated` to the current time in UTC, and save it. If a step will finish outside its hours, change the hours too. If you add a step, also link the later steps that need it.
 
 ### 5. Ask for feedback
 
