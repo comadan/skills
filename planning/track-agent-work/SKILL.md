@@ -129,7 +129,7 @@ Use the project's "Plan and progress" page if it has one. Otherwise, set one up 
 - **Claude artifact:** publish the page, then turn on its database with these rules, so that anyone who can open the page can read the plan and only the owner can change it: `{"db": {"rules": [{"path": "plans", "read": "view", "write": "owner"}]}}`
 - **Anywhere else:** put the page, as `index.html`, and `plans.json` in one folder, and serve the folder with any web server, like `python3 -m http.server --bind 127.0.0.1`.
 
-Keep the page's link where the next agent will find it.
+Add the page's link, where the plan is saved, and a reminder to keep it up to date to the project's agent instructions, such as `AGENTS.md` or `CLAUDE.md`, so later sessions keep updating it.
 
 ### 2. Add the plan
 
@@ -148,7 +148,7 @@ Ask each subagent to report when it starts, finishes or gets stuck, and to inclu
 
 For a long-running process, get the count from its logs or output files.
 
-After each report, and at least every few hours while a step is running, read the saved plan, change the steps that moved, set `updated` to the current time in UTC, and save it. If a step will finish outside its hours, change the hours too. If you add a step, also link the later steps that need it.
+Update the plan before starting new work the user asks for, and whenever a step starts, finishes or changes. Don't wait until the end or until the user asks. During a long step, update it at least every few hours. Each time, read the saved plan, change the steps that moved, set `updated` to the current time in UTC, and save it. If a step will finish outside its hours, change the hours too. If you add a step, also link the later steps that need it.
 
 ### 5. Ask for feedback
 
