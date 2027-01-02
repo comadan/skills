@@ -96,6 +96,8 @@ h1 { font-size: clamp(24px, 4vw, 30px); line-height: 1.15; font-weight: 600; let
 .row.you { box-shadow: inset 0 0 0 1.5px var(--hot); background: color-mix(in srgb, var(--hot) 9%, transparent) }
 .row.you + .row.you { margin-top: 4px }
 .name { font-size: 17px }
+.name, .linename { display: block }
+.linename { font-size: 13px; line-height: 1.3; color: var(--dim) }
 .time { text-align: right; font-variant-numeric: tabular-nums }
 .running .name, .running .time { font-weight: 600 }
 .done .name, .done .time { color: var(--dim) }
@@ -169,12 +171,15 @@ button.gb.round:hover { border-color: var(--ink); color: var(--ink) }
 .map.drag, .map.drag * { cursor: grabbing !important }
 .map svg { display: block }
 .map text { font-size: 13px; fill: var(--ink); paint-order: stroke; stroke: var(--bg); stroke-width: 4px; text-anchor: middle; pointer-events: none }
+.map .bn { font-size: 12.5px; font-weight: 500; fill: var(--dim); text-anchor: start }
 .map text.done { fill: var(--dim) }
 .map text.running { font-weight: 600 }
 .map text.you { fill: var(--hottext); font-weight: 600 }
 .map .lp[data-b] text { pointer-events: all; cursor: pointer }
 .map .st { cursor: pointer }
 .map .st:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px }
+.edge { position: absolute; top: 0; width: 44px; pointer-events: none; background: linear-gradient(to right, var(--bg), transparent); left: 0 }
+.edge.right { left: auto; right: 0; transform: scaleX(-1) }
 .stem { fill: none; stroke-width: 1.5 }
 .map > svg { overflow: visible }
 .note { position: absolute; border-top: 3px solid var(--c); padding: 8px 4px 10px; font-size: 14px; line-height: 1.4; cursor: auto; touch-action: auto }
@@ -578,7 +583,8 @@ function loopLevels(loops, place) {
   return levels;
 }
 // A step is a dot, and a decision is a diamond. A question mark means it needs the person, and an exclamation mark that it's stuck.
-function drawDot(svg, x, y, s, attrs = {}) {
+// With ring, a running step's outline fills up with its progress.
+function drawDot(svg, x, y, s, attrs = {}, ring) {
   const running = s.status === "running", done = s.status === "done", hot = needsYou(s), bad = hot || s.status === "stuck", color = s.tint || "var(--line)", still = "pointer-events:none";
   if (hot) draws(svg, "circle", { cx: x, cy: y, r: 17, style: `fill:color-mix(in srgb,var(--hot) 24%,var(--bg));${still}` });
   if (s.options) {
@@ -586,10 +592,17 @@ function drawDot(svg, x, y, s, attrs = {}) {
     draws(svg, "path", { ...attrs, class: done ? "dia soft" : "dia", d: `M${x} ${y - r}l${r} ${r}l${-r} ${r}l${-r} ${-r}z`, "stroke-width": 3, style: done ? "--c:var(--ink)" : `fill:var(--bg);stroke:var(${bad ? "--hot" : "--ink"})` });
   } else {
     draws(svg, "circle", { ...attrs, cx: x, cy: y, r: hot ? 10 : running || bad ? 9 : 7.5, "stroke-width": s.tint ? 3 : 2.5, ...(done ? { class: "soft", style: `--c:${s.tint || "var(--dim)"}` } : { style: `fill:var(--bg);stroke:${bad ? "var(--hot)" : running && !s.tint ? "var(--ink)" : color}` }) });
+    if (ring && running && !hot) drawRing(svg, x, y, s, still);
     if (running && !hot) draws(svg, "circle", { cx: x, cy: y, r: 4.5, style: `fill:${s.tint || "var(--ink)"};${still}` });
     if (done) draws(svg, "path", { d: `M${x - 3.5} ${y}l2.5 3 4.5-5.5`, fill: "none", "stroke-width": 2, style: `stroke:var(--ink);${still}` });
   }
   if (bad) draws(svg, "text", { x, y: y + 4.5, "text-anchor": "middle", style: `font-size:13px;font-weight:700;stroke:none;fill:var(--hottext);${still}` }).textContent = hot ? "?" : "!";
+}
+// It's dashed when the progress is a guess from the clock. The circle has room for 14 dashes.
+function drawRing(svg, x, y, s, style) {
+  const r = 9, color = s.tint || "var(--ink)", turn = clamp(s.part, 0, 0.999) * 2 * Math.PI, dash = (2 * Math.PI * r) / 14;
+  draws(svg, "circle", { cx: x, cy: y, r, fill: "none", "stroke-width": 4, style: `stroke:color-mix(in srgb,${color} 25%,var(--bg));${style}` });
+  if (s.part) draws(svg, "path", { class: "ring", "data-part": s.part.toFixed(2), d: `M${x} ${y - r}A${r} ${r} 0 ${turn > Math.PI ? 1 : 0} 1 ${x + r * Math.sin(turn)} ${y - r * Math.cos(turn)}`, fill: "none", "stroke-width": 4, "stroke-dasharray": s.counted ? "" : `${dash * 0.65} ${dash * 0.35}`, style: `stroke:${color};${style}` });
 }
 // Pointing at a line or loop shows its name and what it's for. Clicking it selects it.
 function lineEvents(ui, box, svg) {
@@ -695,7 +708,7 @@ const hidePeek = ui => ui.section.querySelector(".peek")?.remove();
 
 // ---- Steps: a list with the lines on its left
 
-function row(ui, s, onclick) {
+function row(ui, s, onclick, line) {
   const b = button("s-" + s.key, `row ${s.status}${needsYou(s) ? " you" : ""}`, null, onclick), mid = el("span", "mid"), say = (text, warn) => mid.append(el("span", warn ? "ok warn" : "ok", text));
   b.style.setProperty("--c", s.tint || "var(--ink)");
   if (s.status === "running") {
@@ -717,11 +730,14 @@ function row(ui, s, onclick) {
     else if (s.maybe && s.needs.some(i => ui.steps.byName[i]?.options)) say("Only if we choose " + s.if);
     else say(other.length ? `Waits for ${shortList(other.map(x => x.name))}` : "✓ Approved");
   }
-  b.append(el("span", "name", s.name), mid, el("span", "time", left(s)));
+  const what = el("span", "what");
+  if (line) what.append(line);
+  what.append(el("span", "name", s.name));
+  b.append(what, mid, el("span", "time", left(s)));
   return b;
 }
 function stepsView(ui) {
-  const { steps, section } = ui, box = el("div", "steps"), { folded, canFold, rows: shown } = foldDone(ui, ui.only ? steps.filter(s => isLit(ui, s)) : selectedFirst(ui)), lanes = lanesOf(shown), told = new Set();
+  const { steps, section } = ui, box = el("div", "steps"), { folded, canFold, rows: shown } = foldDone(ui, ui.only ? steps.filter(s => isLit(ui, s)) : selectedFirst(ui)), lanes = lanesOf(shown), told = new Set(), named = new Set();
   if (ui.only && ui.selected.length === 1 && isBranch(ui.selected[0])) {
     for (const p of Object.values(lanes.at)) p.lane = 0;
     lanes.count = 1;
@@ -741,6 +757,13 @@ function stepsView(ui) {
       box.append(r);
       continue;
     }
+    // The first step of each branch also shows the branch's name.
+    let line;
+    if (s.branch && !named.has(s.branch)) {
+      named.add(s.branch);
+      line = el("span", "linename");
+      line.append(swatch(steps, s.branch), s.branch);
+    }
     const news = (ui.selected || []).filter(key => !told.has(key) && isIn(s, key));
     news.forEach(key => told.add(key));
     const r = row(ui, s, e => {
@@ -755,7 +778,7 @@ function stepsView(ui) {
       }
       byId("s-" + s.key)?.focus();
       byId("s-" + s.key)?.scrollIntoView({ block: "nearest" });
-    });
+    }, line);
     r.setAttribute("aria-expanded", open.has(s.key));
     if (!isLit(ui, s)) r.classList.add("off");
     box.append(purposes(ui, news), r);
@@ -1051,7 +1074,7 @@ function fitTitles(chart) {
 
 // ---- Flow: a chart that reads from left to right, which you can drag and zoom
 
-const EDGE = 58, LEVEL = 80, NOTE = 200, NOTE_GAP = 18, STEP = 108;
+const EDGE = 58, LEVEL = 80, NAMED = 94, NOTE = 200, NOTE_GAP = 18, STEP = 108;
 function flowView(ui) {
   const box = el("div", "map"), steps = ui.only ? onlySelected(ui) : ui.steps, chart = { ui, box, steps, ...flowLayout(steps, columnsOf(ui)) };
   ui.section.append(box);
@@ -1063,6 +1086,12 @@ function flowView(ui) {
   chart.rows = noteRows(picked.length, box.clientWidth);
   chart.picked = chart.rows ? picked : [];
   drawFlow(chart);
+  chart.edges = ["left", "right"].map(side => {
+    const e = el("i", "edge " + side);
+    e.style.height = chart.height + "px";
+    box.append(e);
+    return e;
+  });
   lineEvents(ui, box, chart.group);
   moveAndZoom(chart, picked);
   return !!chart.picked.length;
@@ -1082,7 +1111,7 @@ function onlySelected(ui) {
 }
 // Where everything goes, before zooming.
 function flowLayout(steps, column) {
-  const lanes = steps.branches.length ? null : lanesOf(steps).at, rowOf = s => (lanes ? lanes[s.id].lane : s.branch), rows = [];
+  const lanes = steps.branches.length ? null : lanesOf(steps).at, rowOf = s => (lanes ? lanes[s.id].lane : s.branch), rows = [], tall = lanes ? LEVEL : NAMED;
   if (lanes) rows.push(...new Set(steps.map(rowOf).sort((a, b) => a - b)));
   else {
     // A branch that starts from another one sits next to it, and the steps outside the branches run through the middle.
@@ -1116,9 +1145,9 @@ function flowLayout(steps, column) {
     // Leave room above the row for its loops.
     height += Math.max(0, ...own.filter(s => s.repeat).map(s => 46 + 46 * (loops.get(s) || 0)));
     top.set(r, height);
-    height += LEVEL * (1 + Math.max(...own.map(s => level[s.id])));
+    height += tall * (1 + Math.max(...own.map(s => level[s.id])));
   }
-  return { column, loops, height, columns: Math.max(...steps.map(s => column[s.id])), Y: s => top.get(rowOf(s)) + LEVEL * level[s.id] };
+  return { column, loops, height, columns: Math.max(...steps.map(s => column[s.id])), Y: s => top.get(rowOf(s)) + tall * level[s.id] };
 }
 function drawFlow(chart) {
   const { ui, box, steps, group: svg, column, Y } = chart, step = Math.max(STEP, (box.clientWidth - 2 * EDGE) / Math.max(1, chart.columns)), X = s => EDGE + column[s.id] * step;
@@ -1142,6 +1171,16 @@ function drawFlow(chart) {
     draws(g, "text", { x: at[0], y: at[1] }).textContent = text;
   }
   for (const s of steps) drawFlowStep(chart, s);
+  nameBranches(chart);
+}
+// Each branch's name is above its line, right after its first step. It ends before the branch's next step.
+function nameBranches({ ui, steps, group, X, Y, step }) {
+  for (const b of steps.branches) {
+    const own = steps.filter(s => s.branch === b), s = own.reduce((a, x) => (X(x) < X(a) ? x : a)), selfLoop = s.repeat && (s.repeat.from || s.id) === s.id, start = selfLoop ? 32 : 20;
+    const text = draws(group, "text", { x: X(s) + start, y: Y(s) - 8, class: own.some(x => isLit(ui, x)) ? "bn" : "bn off" });
+    text.textContent = b;
+    for (let name = b; name.length > 1 && text.getComputedTextLength() > step - start - 14; ) text.textContent = (name = name.slice(0, -1)).trimEnd() + "…";
+  }
 }
 function drawFlowLines({ ui, steps, group: svg, X, Y, step }) {
   const group = lineGroups(ui, svg), near = ui.selected?.filter(key => isBranch(key) || /^(step|shared):/.test(key)) || [];
@@ -1168,7 +1207,7 @@ function drawFlowLines({ ui, steps, group: svg, X, Y, step }) {
 function drawFlowStep(chart, s) {
   const { ui, group: svg, X, Y, step, textEnd } = chart, x = X(s), y = Y(s), key = "step:" + s.id, lines = [""];
   const g = draws(svg, "g", { class: isLit(ui, s) ? "st" : "st off", id: "m-" + s.key, tabindex: 0, role: "button", "aria-label": label(s) });
-  drawDot(g, x, y, s);
+  drawDot(g, x, y, s, {}, true);
   if (isOn(ui, key)) draws(g, "circle", { cx: x, cy: y, r: 15, fill: "none", "stroke-width": 2, style: "stroke:var(--ink)" });
   // The name wraps to three lines at most.
   for (const word of s.name.split(" ")) {
@@ -1253,6 +1292,9 @@ function moveAndZoom(chart, picked) {
     view.x = keep(view.x, box.clientWidth, chart.width * view.zoom);
     view.y = keep(view.y, height, height * view.zoom);
     group.setAttribute("transform", `translate(${view.x} ${view.y}) scale(${view.zoom})`);
+    // An edge fades where the chart goes on. The outer 16 pixels of the chart are empty.
+    const past = [-view.x, view.x + chart.width * view.zoom - box.clientWidth];
+    chart.edges.forEach((e, i) => (e.hidden = past[i] <= 16 * view.zoom));
     box.classList.toggle("free", view.zoom > 1.01);
     hidePeek(ui);
     drawNotes(chart, view);
@@ -1558,6 +1600,7 @@ function drawFooter(all, now) {
   for (const { plan, steps } of all) {
     const { view } = uis[plan.id], run = steps.filter(s => s.status === "running");
     if (view === "steps" && run.some(s => !s.counted)) notes.add("Striped bar: expected progress, from the clock.");
+    if (view === "flow" && run.some(s => !s.counted && !needsYou(s))) notes.add("Dashed ring: expected progress, from the clock.");
     if (view === "timeline" && run.some(s => s.late && !needsYou(s))) notes.add("Stripes: running longer than expected.");
   }
   byId("foot").replaceChildren(el("span", stale ? "warn" : "", text), notes.size ? `${text && ". "}${[...notes].join(" ")}` : "");
