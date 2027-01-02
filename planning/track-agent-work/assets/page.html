@@ -50,12 +50,16 @@ h1 { font-size: clamp(24px, 4vw, 30px); line-height: 1.15; font-weight: 600; let
 .big { font-size: 18px; font-weight: 500; margin: 0 0 2px }
 .sum { margin: 0; color: var(--dim) }
 .sum.last { margin-bottom: 18px }
-.sum b { font-weight: 500; color: var(--ink) }
 .sum .link { color: var(--ink) }
-.sum .link.warn { color: var(--hottext); padding: 0 }
+.narrow { display: none }
+.total { display: flex; height: 6px; max-width: 420px; margin: 8px 0; border-radius: 3px; background: var(--track); overflow: hidden }
+.total i { background: var(--ink) }
+.total .stuck { background: var(--hot) }
+.total .running { background: color-mix(in srgb, var(--ink) 45%, var(--bg)) }
 .ask { background: color-mix(in srgb, var(--hot) 9%, var(--bg)); border-radius: 10px; padding: 12px 16px; margin: 0 0 18px }
 .ask b { display: block; font-weight: 600; color: var(--hottext) }
-.ask div { margin-top: 4px }
+.ask button { display: block; width: 100%; margin-top: 4px; padding: 0; border: 0; background: none; text-align: left }
+.ask button span { text-decoration: underline; text-underline-offset: 3px }
 .key { margin: 12px 0 0; font-size: 14px; color: var(--dim) }
 .key b { display: inline-block; width: 20px; border-radius: 5px; background: var(--hot); color: #141517; text-align: center; font-weight: 700; margin-right: 6px }
 
@@ -105,6 +109,8 @@ h1 { font-size: clamp(24px, 4vw, 30px); line-height: 1.15; font-weight: 600; let
 .more p { margin: 0 0 10px }
 .more .link { color: var(--ink) }
 .below { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 6px }
+
+.fold { display: block; font-size: 15px; font-weight: 400; margin: 0 0 4px }
 
 /* Lines and dots, in the list and in Flow. A wide invisible line (.hit) on top of each line makes it easy to click. */
 .hit { fill: none; stroke: transparent; pointer-events: stroke; cursor: pointer }
@@ -196,7 +202,12 @@ button.gb.round:hover { border-color: var(--ink); color: var(--ink) }
   .zoom { margin-left: auto }
 }
 @media (max-width: 600px) {
-  .needs { order: 1 }
+  .wide { display: none }
+  .narrow { display: inline }
+  .sum { font-size: 14px }
+  .tools { gap: 4px 8px }
+  .views button, .needs { font-size: 14px; padding-inline: 9px }
+  .pickh:empty { display: none }
   .row { grid-template-columns: minmax(0, 1fr) auto; padding-block: 9px }
   .mid { grid-column: 1 / -1; order: 3 }
   .time { align-self: start }
@@ -474,14 +485,12 @@ function details(s, ui) {
 
 // Each plan on the page has a ui object that lasts across redraws. ui.selected is null, or a list of what is selected:
 //   a branch's name      "step:" + a step       "loop:" + the loop's last step     "line:" + the first step of a line without a name
-//   "shared:" for the steps outside every branch     "you:", "you:input" or "you:approval" for the steps that need the person
+//   "shared:" for the steps outside every branch     "you:" for the steps that need the person
 // ui.only hides everything else.
 const uis = {}, open = new Set();
 const isBranch = key => !!key && !/^(step|loop|line|shared|you):/.test(key);
 const isIn = (s, key) =>
   key === "you:" ? needsYou(s)
-  : key === "you:input" ? asks(s)
-  : key === "you:approval" ? needsYou(s) && !s.agreed
   : key === "shared:" ? !s.branch
   : s.branch === key || "step:" + s.id === key || s.groups.includes(key);
 const isOn = (ui, key) => !!ui.selected?.includes(key);
@@ -490,7 +499,7 @@ const wantsMore = e => e.shiftKey || e.metaKey || e.ctrlKey;
 const selects = (ui, key) => e => select(ui, key, wantsMore(e));
 
 function nameOf(steps, key) {
-  const fixed = { "shared:": "Shared steps", "you:": "Action needed", "you:input": "Input needed", "you:approval": "Approval needed" }[key];
+  const fixed = { "shared:": "Shared steps", "you:": "Action needed" }[key];
   if (fixed || isBranch(key)) return fixed || key;
   if (key.startsWith("step:")) return key.slice(5);
   if (key.startsWith("loop:")) return "↻ " + rounds(steps.byName[key.slice(5)]);
@@ -712,7 +721,7 @@ function row(ui, s, onclick) {
   return b;
 }
 function stepsView(ui) {
-  const { steps, section } = ui, box = el("div", "steps"), shown = part(steps, ui.only ? steps.filter(s => isLit(ui, s)) : selectedFirst(ui)), lanes = lanesOf(shown), told = new Set();
+  const { steps, section } = ui, box = el("div", "steps"), { folded, canFold, rows: shown } = foldDone(ui, ui.only ? steps.filter(s => isLit(ui, s)) : selectedFirst(ui)), lanes = lanesOf(shown), told = new Set();
   if (ui.only && ui.selected.length === 1 && isBranch(ui.selected[0])) {
     for (const p of Object.values(lanes.at)) p.lane = 0;
     lanes.count = 1;
@@ -720,7 +729,18 @@ function stepsView(ui) {
   const svg = draws(box, "svg", {}), loops = loopLevels(shown.filter(s => s.repeat && s.repeat.from !== s.id && lanes.at[s.repeat.from]), id => lanes.at[id].row);
   const laneWidth = innerWidth < 600 ? Math.min(18, 96 / lanes.count) : Math.min(20, 220 / lanes.count), loopWidth = loops.size ? laneWidth + 11 * Math.max(...loops.values()) : 0;
   box.style.paddingLeft = lanes.count * laneWidth + loopWidth + 6 + "px";
+  const fold = ui.id + "?done", toggleDone = () => {
+    flip(open, fold);
+    draw();
+  };
+  if (canFold && !folded) section.append(button("s-" + fold, "link fold", `Hide ${canFold} finished steps`, toggleDone, { "aria-expanded": true }));
   for (const s of shown) {
+    if (s === folded) {
+      const r = button("s-" + fold, "row done" + (ui.selected ? " off" : ""), null, toggleDone, { "aria-expanded": false });
+      r.append(el("span", "name", s.name), el("span", "mid"), el("span", "time", "Show"));
+      box.append(r);
+      continue;
+    }
     const news = (ui.selected || []).filter(key => !told.has(key) && isIn(s, key));
     news.forEach(key => told.add(key));
     const r = row(ui, s, e => {
@@ -746,6 +766,16 @@ function stepsView(ui) {
   rail();
   lineEvents(ui, box, svg);
   onResize(box, rail);
+}
+// Finished steps fold into one row, so that the list starts with what's going on now. Selected steps and steps in a running loop stay.
+// The steps that come after the folded ones are linked to that row instead, so their lines start there.
+function foldDone(ui, some) {
+  const looping = new Set(ui.steps.filter(s => s.loop && s.status !== "done").flatMap(s => s.loop)), away = some.filter(s => s.status === "done" && !looping.has(s) && !(ui.selected && isLit(ui, s)));
+  const canFold = !ui.only && away.length > 2 && !allDone(ui.steps) && away.length;
+  if (!canFold || open.has(ui.id + "?done")) return { canFold, rows: part(ui.steps, some) };
+  const gone = new Set(away.map(s => s.id)), folded = { id: "done:", key: ui.id + "?done", name: `${canFold} finished steps`, status: "done", agreed: true, branch: "", needs: [], groups: [] };
+  const rows = some.filter(s => !gone.has(s.id)).map(s => (s.needs.some(i => gone.has(i)) ? { ...s, needs: [...new Set(s.needs.map(i => (gone.has(i) ? "done:" : i)))] } : s));
+  return { canFold, folded, rows: part(ui.steps, [folded, ...rows]) };
 }
 // Selected branches, lines and loops move up together, below the steps their lines come from. Steps selected one by one stay where they are.
 function selectedFirst({ steps, selected }) {
@@ -1414,7 +1444,7 @@ function drawPlan(ui, now) {
   if (ui.selected && !hasNotes) selectedBelow(ui);
 }
 function drawSummary(ui, now) {
-  const { plan, steps, section } = ui, count = test => steps.filter(test).length, questions = steps.filter(asks);
+  const { plan, steps, section } = ui, many = steps.length > 1, count = test => steps.filter(test).length, questions = steps.filter(asks);
   section.append(el("h1", "", plan.title));
   if (plan.goal || plan.details) {
     const goal = el("p", "goal", plan.goal), key = ui.id + "?details", isOpen = open.has(key);
@@ -1423,33 +1453,55 @@ function drawSummary(ui, now) {
     if (isOpen) paragraphs(plan.details).forEach(text => section.append(el("p", "goal", text)));
   }
   section.append(el("p", "big", headline(steps, plan, now)));
-  const line = (name, ...parts) => {
-    const p = el("p", "sum");
-    p.append(el("b", "", name + ": "), ...parts.flatMap((x, i) => (i ? [", ", x] : [x])));
-    section.append(p);
-    return p;
-  };
-  const started = Math.min(...steps.filter(s => s.started).map(s => time(s.started))), hours = list(plan.hours).map(number), times = [];
-  if (started < now) times.push(now - started < HOUR ? "started less than an hour ago" : plural(Math.round((now - started) / HOUR), "hour") + " so far");
-  if (hours.length) times.push("first estimate " + range(hours[0], Math.max(...hours)));
-  if (times.length && !allDone(steps)) line("Time", ...times);
-  const parts = [["running", "running"], ["done", "done"], ["planned", "to go"]].map(([status, word]) => [count(s => s.status === status), word]).filter(x => x[0]).map(x => x.join(" "));
-  // With one step there's nothing to select.
-  const filter = (key, text) => (steps.length > 1 ? button("b-" + ui.id + key, "link warn", text, selects(ui, key), { "aria-pressed": isOn(ui, key) }) : el("span", "warn", text));
-  const stuck = count(s => s.status === "stuck" && !s.question), approvals = count(s => isIn(s, "you:approval"));
-  if (questions.length) parts.push(filter("you:input", plural(questions.length, "input") + " needed"));
-  if (stuck) parts.push(el("span", "warn", stuck + " stuck"));
-  if (approvals) parts.push(filter("you:approval", plural(approvals, "approval") + " needed"));
-  const sum = line("Steps", ...parts);
-  sum.classList.add("last");
+  const started = Math.min(...steps.filter(s => s.started).map(s => time(s.started))), hours = list(plan.hours).map(number), times = el("span");
+  const done = count(s => s.status === "done"), running = count(s => s.status === "running"), stuck = count(s => s.status === "stuck");
+  if (many) {
+    const bar = el("div", "total");
+    bar.setAttribute("role", "img");
+    bar.setAttribute("aria-label", `${done} of ${steps.length} steps done, ${running} running${stuck ? `, ${stuck} stuck` : ""}`);
+    for (const [n, cls] of [[done, "done"], [running, "running"], [stuck, "stuck"]]) {
+      if (!n) continue;
+      const i = el("i", cls);
+      i.style.width = (100 * n) / steps.length + "%";
+      bar.append(i);
+    }
+    section.append(bar);
+  }
+  // Phones leave out some of the words, so that this stays on one line.
+  const wide = text => el("span", "wide", text);
+  if (started < now) times.append(now - started < HOUR ? "under 1 hour" : plural(Math.round((now - started) / HOUR), "hour"), wide(" so far"));
+  if (hours.length) times.append(...(started < now ? [wide(", first estimate"), el("span", "narrow", " of")] : ["First estimate"]), " " + range(hours[0], Math.max(...hours)));
+  const sum = el("p", "sum last"), counts = [[done, "done"], [running, "running"], [steps.length - done - running - stuck, "to go"]].filter(x => x[0]).map(x => x.join(" ")).join(", ");
+  sum.append(counts);
+  if (stuck) sum.append(counts && ", ", el("span", "warn", stuck + " stuck"));
+  if (times.childNodes.length && !allDone(steps)) sum.append(" · ", times);
+  section.append(sum);
   if (steps.length < 2) sum.append(" · ", ...openAndClose(ui));
   if (!questions.length) return;
   const box = el("div", "ask");
-  box.append(el("b", "", "Input needed"), ...questions.map(s => el("div", "", `${s.name}: ${s.question}`)));
+  box.append(el("b", "", "Input needed"), ...questions.map(s => {
+    const ask = button("q-" + s.key, "", null, () => goTo(ui, s));
+    ask.append(el("span", "", s.name), ": " + s.question);
+    return ask;
+  }));
   section.append(box);
 }
+// Opens a step and scrolls to it, in the view that's showing.
+function goTo(ui, s) {
+  const key = "step:" + s.id;
+  if (ui.view !== "steps") {
+    if (!isOn(ui, key)) select(ui, key);
+  } else {
+    if (!isLit(ui, s)) clear(ui);
+    open.add(s.key);
+    draw();
+  }
+  const target = byId("s-" + s.key) || byId("m-" + s.key);
+  target?.focus({ preventScroll: true });
+  target?.scrollIntoView({ block: "center" });
+}
 function openAndClose({ id, steps }) {
-  const opened = steps.filter(s => open.has(s.key)).length, all = (text, change) => button("b-" + id + text, "link", text, () => (steps.forEach(s => change(s.key)), draw()));
+  const opened = steps.filter(s => open.has(s.key)).length, all = (text, change) => button("b-" + id + text, "link", text, () => ([...steps.map(s => s.key), id + "?done"].forEach(change), draw()));
   return [opened < steps.length && all("Expand all", key => open.add(key)), opened && all("Collapse all", key => open.delete(key))].filter(Boolean);
 }
 function toolbar(ui) {
@@ -1485,10 +1537,9 @@ function selectionHeading(ui) {
   let parts;
   if (key.startsWith("step:")) parts = [left(some[0])];
   else if (key === "you:") {
-    const inputs = some.filter(asks).length, approvals = some.filter(s => isIn(s, "you:approval")).length;
+    const inputs = some.filter(asks).length, approvals = some.filter(s => !s.agreed).length;
     parts = [[inputs && plural(inputs, "input"), approvals && plural(approvals, "approval")].filter(Boolean).join(", ")];
-  } else if (key.startsWith("you:")) parts = [plural(some.length, "step")];
-  else {
+  } else {
     const done = some.filter(s => s.status === "done").length;
     parts = [`${done} of ${some.length} done`, done < some.length && "· likely done " + day(Math.max(...some.map(s => s.end))), isBranch(key) && some[0].maybe && `· only if we choose ${some[0].if}`].filter(Boolean);
   }
