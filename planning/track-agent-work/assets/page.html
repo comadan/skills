@@ -127,7 +127,7 @@ button.lb:hover { text-decoration: underline; text-underline-offset: 3px }
 .lb.rounds { font-size: 14px; color: var(--dim) }
 .gt { position: relative; border-top: 1px solid var(--track) }
 .gb { position: absolute; z-index: 1; height: 32px; border: 1.5px solid var(--c); border-radius: 6px; padding: 0 7px; background: none; font-size: 14px; text-align: left; overflow: hidden; white-space: nowrap }
-.gb.done { background: var(--track); border-color: transparent; color: var(--dim) }
+.gb.done { background: color-mix(in srgb, var(--c) 28%, var(--bg)); border-color: transparent; color: var(--dim) }
 .gb.running { background: color-mix(in srgb, var(--c) 9%, var(--bg)); font-weight: 600 }
 .gb.maybe { border-style: dashed }
 .gb.sel, .gb:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px }
@@ -211,6 +211,11 @@ const el = (tag, cls, text) => {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
   if (text != null) e.textContent = text;
+  return e;
+};
+const swatch = color => {
+  const e = el("span", "swatch");
+  e.style.setProperty("--c", color);
   return e;
 };
 // Every button has an id, so it can get the focus back after the page redraws.
@@ -890,17 +895,16 @@ function timelineView(ui, now) {
   if (steps.branches.length)
     // One row per branch, and one for the steps outside them.
     for (const b of ["", ...steps.branches]) {
-      const some = steps.filter(s => s.branch === b), swatch = el("span", "swatch");
+      const some = steps.filter(s => s.branch === b);
       if (!some.length) continue;
-      swatch.style.setProperty("--c", steps.tints[b] || "var(--line)");
-      addRow(`l-${ui.id}-${b}`, "lb", some, b || "shared:", swatch, b || "Shared steps");
+      addRow(`l-${ui.id}-${b}`, "lb", some, b || "shared:", swatch(steps.tints[b] || "var(--line)"), b || "Shared steps");
       loops.filter(s => s.branch === b).forEach(addLoop);
     }
   else
     // One row per step, indented under the loops it's in.
     for (const s of steps) {
       loops.filter(x => firstOf(x) === s).forEach(addLoop);
-      const depth = loops.filter(x => x.loop.length > 1 && x.loop.includes(s)).length, name = addRow("l-" + s.key, "lb solo", [s], "step:" + s.id, s.name);
+      const depth = loops.filter(x => x.loop.length > 1 && x.loop.includes(s)).length, name = addRow("l-" + s.key, "lb solo", [s], "step:" + s.id, s.tint && swatch(s.tint), s.name);
       if (name && depth) name.style.paddingLeft = 14 * depth + "px";
     }
   chart.append(el("div"), dayAxis(now, last, nowAt, X));
@@ -1457,11 +1461,7 @@ function hint({ steps, view }) {
 function selectionHeading(ui) {
   const { steps, selected } = ui, some = steps.filter(s => isLit(ui, s)), key = selected.length === 1 ? selected[0] : "", heading = el("div", "pickd"), title = el("b"), says = el("span", "state");
   title.title = shortList(selected.map(k => nameOf(steps, k)));
-  if (steps.tints[key]) {
-    const swatch = el("span", "swatch");
-    swatch.style.setProperty("--c", steps.tints[key]);
-    title.append(swatch);
-  }
+  if (steps.tints[key]) title.append(swatch(steps.tints[key]));
   title.append(title.title);
   let parts;
   if (key.startsWith("step:")) parts = [left(some[0])];
