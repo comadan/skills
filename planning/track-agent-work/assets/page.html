@@ -1004,7 +1004,7 @@ function timelineBar(ui, s, rowLit) {
 function barTitles(s, alone) {
   const percent = s.status === "running" && s.counted && Math.round(100 * s.part) + "%";
   if (isStuck(s)) return alone ? ["Stuck"] : [`${s.name}: stuck`, "Stuck"];
-  if (alone) return needsYou(s) ? [need(s)] : s.status === "done" ? [] : percent ? [`${percent} · ${left(s)}`, percent] : [left(s)];
+  if (alone) return needsYou(s) ? [need(s)] : s.status === "done" ? [] : percent ? [`${percent} · ${left(s)}`, percent] : [left(s), left(s).replace(/ hours?/, " h").replace(" left", "")];
   return needsYou(s) ? [`${s.name}: ${need(s)}`, s.name] : percent ? [`${percent} · ${s.name}`, s.name, percent] : [s.name];
 }
 // A running bar is filled up to now, with stripes from where the step should have finished.
@@ -1074,7 +1074,7 @@ function fitTitles(chart) {
 
 // ---- Flow: a chart that reads from left to right, which you can drag and zoom
 
-const EDGE = 58, LEVEL = 80, NAMED = 94, NOTE = 200, NOTE_GAP = 18, STEP = 108;
+const EDGE = 58, LEVEL = 80, NAMED = 94, NOTE = 200, NOTE_GAP = 18, STEP = 132;
 function flowView(ui) {
   const box = el("div", "map"), steps = ui.only ? onlySelected(ui) : ui.steps, chart = { ui, box, steps, ...flowLayout(steps, columnsOf(ui)) };
   ui.section.append(box);
@@ -1186,15 +1186,22 @@ function drawFlowLines({ ui, steps, group: svg, X, Y, step }) {
   const group = lineGroups(ui, svg), near = ui.selected?.filter(key => isBranch(key) || /^(step|shared):/.test(key)) || [];
   // Whether the line from p to s would run through another step at this height.
   const inWay = (p, s, y) => steps.some(o => Y(o) === y && X(o) > X(p) && X(o) < X(s));
+  const half = new Map(steps.map(s => [s, Math.max(...nameLines(s, step).map(t => textWidth(t, "600 13px"))) / 2 + 7]));
+  // A line from height y to v between two columns, which goes up or down in the gap between the names beside it.
+  const bend = (x, y, v) => {
+    const u = x + step, beside = at => Math.max(10, ...steps.filter(s => Math.abs(X(s) - at) < 1 && Y(s) >= Math.min(y, v) && Y(s) < Math.max(y, v)).map(s => half.get(s)));
+    const spare = Math.max(0, beside(x) + beside(u) + 24 - step) / 2, a = x + beside(x) - spare, z = u - beside(u) + spare, k = (z - a) * 0.6;
+    return `H${a}C${a + k} ${y} ${z - k} ${v} ${z} ${v}H${u}`;
+  };
   for (const s of steps)
     for (const p of s.needs.map(i => steps.byName[i])) {
-      const x = X(p), y = Y(p), u = X(s), v = Y(s), k = Math.min(step * 0.55, (u - x) / 2), starts = startsBranch(steps, s), branch = starts ? s.branch : p.branch || s.branch;
+      const x = X(p), y = Y(p), u = X(s), v = Y(s), starts = startsBranch(steps, s), branch = starts ? s.branch : p.branch || s.branch;
       // A line moves to its target's row right away, or just before the target if that keeps it clear of the steps between.
       const early = starts || (!p.branch && (!inWay(p, s, v) || inWay(p, s, y)));
       const d =
         y === v ? `M${x} ${y}H${u}`
-        : early ? `M${x} ${y}C${x + k} ${y} ${x + step - k} ${v} ${x + step} ${v}H${u}`
-        : `M${x} ${y}H${u - step}C${u - step + k} ${y} ${u - k} ${v} ${u} ${v}`;
+        : early ? `M${x} ${y}${bend(x, y, v)}H${u}`
+        : `M${x} ${y}H${u - step}${bend(u - step, y, v)}`;
       if (isDrawn(steps, p, s)) {
         drawLine(ui, group(branch || lineOf(p, s) || ""), d, p, s, branch, 20);
         continue;
@@ -1204,12 +1211,9 @@ function drawFlowLines({ ui, steps, group: svg, X, Y, step }) {
       draws(svg, "path", { d, class: lit ? "" : "off", fill: "none", "stroke-width": 1.5, "stroke-dasharray": "4 4", style: "stroke:var(--dim)" });
     }
 }
-function drawFlowStep(chart, s) {
-  const { ui, group: svg, X, Y, step, textEnd } = chart, x = X(s), y = Y(s), key = "step:" + s.id, lines = [""];
-  const g = draws(svg, "g", { class: isLit(ui, s) ? "st" : "st off", id: "m-" + s.key, tabindex: 0, role: "button", "aria-label": label(s) });
-  drawDot(g, x, y, s, {}, true);
-  if (isOn(ui, key)) draws(g, "circle", { cx: x, cy: y, r: 15, fill: "none", "stroke-width": 2, style: "stroke:var(--ink)" });
-  // The name wraps to three lines at most.
+// What's written under a step. The name wraps to three lines at most.
+function nameLines(s, step) {
+  const lines = [""];
   for (const word of s.name.split(" ")) {
     const longer = (lines.at(-1) + " " + word).trim();
     if (lines.at(-1) && longer.length >= Math.min(step, 112) / 7.4) lines.push(word);
@@ -1217,6 +1221,15 @@ function drawFlowStep(chart, s) {
   }
   if (lines.length > 3) lines.splice(2, Infinity, lines[2].replace(/[\s,.;:]+$/, "") + "…");
   if (needsYou(s) || isStuck(s)) lines.push(needsYou(s) ? need(s) : "stuck");
+  return lines;
+}
+const pen = document.createElement("canvas").getContext("2d");
+const textWidth = (text, font) => ((pen.font = `${font} Geist, Inter, system-ui, sans-serif`), pen.measureText(text).width);
+function drawFlowStep(chart, s) {
+  const { ui, group: svg, X, Y, step, textEnd } = chart, x = X(s), y = Y(s), key = "step:" + s.id, lines = nameLines(s, step);
+  const g = draws(svg, "g", { class: isLit(ui, s) ? "st" : "st off", id: "m-" + s.key, tabindex: 0, role: "button", "aria-label": label(s) });
+  drawDot(g, x, y, s, {}, true);
+  if (isOn(ui, key)) draws(g, "circle", { cx: x, cy: y, r: 15, fill: "none", "stroke-width": 2, style: "stroke:var(--ink)" });
   textEnd[s.key] = y + 20 + lines.length * 15;
   draws(g, "rect", { x: x - 42, y: y + 12, width: 84, height: 6 + lines.length * 15, fill: "transparent" });
   lines.forEach((text, i) => (draws(g, "text", { x, y: y + 27 + i * 15, class: s.status + (needsYou(s) || isStuck(s) ? " you" : "") }).textContent = text));
@@ -1465,7 +1478,7 @@ function drawPlan(ui, now) {
   };
   if (allDone(steps) && !open.has(ui.id)) {
     const b = button("s-" + ui.id, "row done", null, toggle);
-    b.append(el("span", "name", plan.title), el("span"), el("span", "time", "Done"));
+    b.append(el("span", "name", plan.title), el("span", "mid"), el("span", "time", "Done"));
     return section.append(b);
   }
   if (!many) ui.view = "steps";

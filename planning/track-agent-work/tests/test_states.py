@@ -77,3 +77,12 @@ def test_bars_stay_inside_the_timeline(show, plan, size):
     page = show(plan, "timeline", size)
     past = page.evaluate("""() => [...document.querySelectorAll(".gb")].filter(b => b.getBoundingClientRect().right > b.parentNode.getBoundingClientRect().right + .5).map(b => b.id)""")
     assert past == []
+
+
+@pytest.mark.parametrize("size", ["desktop", "phone"])
+def test_next_steps_show_their_hours(show, size):
+    page = show("forks", "timeline", size)
+    for name, hours in {"Paint the outside twice": "8–11 h", "Put up the shelves": "1–2 h"}.items():
+        bar = f"t-p-{name}-1"
+        shown = page.locator(f"[id='{bar}'], [data-bar='{bar}']").all_text_contents()
+        assert hours in "".join(shown)

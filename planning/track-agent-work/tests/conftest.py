@@ -78,7 +78,20 @@ def loop():
     ]}
 
 
-PLANS = {"small": small, "mostly": mostly, "many": many, "loop": loop}
+def forks():
+    """Lines without names that split and join, next to long step names, and a long step that's running."""
+    return {"title": "Garden shed", "goal": "A dry place for the tools.", "hours": [60, 80], "updated": at(-0.1), "steps": [
+        step("Measure the ground and the fence", "done", begin=-41, end=-40),
+        step("Order the special-length timber", "done", ["Measure the ground and the fence"], begin=-40, end=-39),
+        step("Borrow the neighbour's concrete mixer", "done", ["Measure the ground and the fence"], begin=-40, end=-39),
+        step("Ask for building permission", "done", begin=-41, end=-40),
+        step("Build 3 walls × 5 panels", "running", ["Order the special-length timber", "Ask for building permission", "Borrow the neighbour's concrete mixer"], (60, 70), -39, progress="461 of 750 screws"),
+        step("Paint the outside twice", "planned", ["Build 3 walls × 5 panels"], (8, 11)),
+        step("Put up the shelves", "planned", ["Paint the outside twice"], (1, 2)),
+    ]}
+
+
+PLANS = {"small": small, "mostly": mostly, "many": many, "loop": loop, "forks": forks}
 
 
 def pytest_addoption(parser):
@@ -121,7 +134,7 @@ def show(browser):
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.on("console", lambda m: m.type == "error" and "Failed to load resource" not in m.text and errors.append(m.text))
         page.goto("http://plan.test/")
-        page.wait_for_selector("h1")
+        page.wait_for_selector("h1, .row")
         if view != "steps":
             page.click(f"#b-p{view}")
         page.wait_for_timeout(60)

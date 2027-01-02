@@ -49,3 +49,20 @@ def test_edges_fade_only_where_the_chart_goes_on(show):
     assert not left.is_visible() and not right.is_visible()
     page = show("mostly", "flow")
     assert page.locator(".edge:visible").count() == 0
+
+
+@pytest.mark.parametrize("plan", ["mostly", "many", "forks"])
+@pytest.mark.parametrize("size", ["desktop", "phone"])
+def test_lines_stay_clear_of_step_names(show, plan, size):
+    page = show(plan, "flow", size)
+    crossed = page.evaluate("""() => {
+      const names = [...document.querySelectorAll(".map .st text")].filter(t => /\\w/.test(t.textContent)).map(t => [t.textContent, t.getBBox()]), found = new Set();
+      for (const line of document.querySelectorAll(".map .v")) {
+        for (let d = 0, all = line.getTotalLength(); d <= all; d += 2) {
+          const { x, y } = line.getPointAtLength(d);
+          for (const [name, b] of names) if (x > b.x - 2 && x < b.x + b.width + 2 && y > b.y && y < b.y + b.height) found.add(name);
+        }
+      }
+      return [names.length > 5, [...found]];
+    }""")
+    assert crossed == [True, []]

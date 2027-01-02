@@ -75,3 +75,12 @@ def test_the_question_leads_to_its_step(show, view, size):
         assert page.locator(".more", has_text="Should I include").is_visible()
         focused = page.evaluate("(r => [document.activeElement.id, r.top >= 0 && r.bottom <= innerHeight])(document.activeElement.getBoundingClientRect())")
         assert "Compare the groups" in focused[0] and focused[1]
+
+
+@pytest.mark.parametrize("size", ["desktop", "phone"])
+def test_a_finished_plan_is_one_line(show, size):
+    from conftest import step
+    page = show({"title": "Order form", "steps": [step("Plan it", "done", begin=-3, end=-2), step("Build it", "done", ["Plan it"], begin=-2, end=-1)]}, size=size)
+    name, time, row = (page.locator(s).bounding_box() for s in [".row .name", ".row .time", ".row"])
+    assert abs(name["y"] - time["y"]) < 5
+    assert row["x"] + row["width"] - time["x"] - time["width"] == pytest.approx(8, abs=1)
