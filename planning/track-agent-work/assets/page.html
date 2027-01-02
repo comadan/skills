@@ -50,12 +50,16 @@ h1 { font-size: clamp(24px, 4vw, 30px); line-height: 1.15; font-weight: 600; let
 .big { font-size: 18px; font-weight: 500; margin: 0 0 2px }
 .sum { margin: 0; color: var(--dim) }
 .sum.last { margin-bottom: 18px }
-.sum b { font-weight: 500; color: var(--ink) }
 .sum .link { color: var(--ink) }
-.sum .link.warn { color: var(--hottext); padding: 0 }
+.narrow { display: none }
+.total { display: flex; height: 6px; max-width: 420px; margin: 8px 0; border-radius: 3px; background: var(--track); overflow: hidden }
+.total i { background: var(--ink) }
+.total .stuck { background: var(--hot) }
+.total .running { background: color-mix(in srgb, var(--ink) 45%, var(--bg)) }
 .ask { background: color-mix(in srgb, var(--hot) 9%, var(--bg)); border-radius: 10px; padding: 12px 16px; margin: 0 0 18px }
 .ask b { display: block; font-weight: 600; color: var(--hottext) }
-.ask div { margin-top: 4px }
+.ask button { display: block; width: 100%; margin-top: 4px; padding: 0; border: 0; background: none; text-align: left }
+.ask button span { text-decoration: underline; text-underline-offset: 3px }
 .key { margin: 12px 0 0; font-size: 14px; color: var(--dim) }
 .key b { display: inline-block; width: 20px; border-radius: 5px; background: var(--hot); color: #141517; text-align: center; font-weight: 700; margin-right: 6px }
 
@@ -92,6 +96,8 @@ h1 { font-size: clamp(24px, 4vw, 30px); line-height: 1.15; font-weight: 600; let
 .row.you { box-shadow: inset 0 0 0 1.5px var(--hot); background: color-mix(in srgb, var(--hot) 9%, transparent) }
 .row.you + .row.you { margin-top: 4px }
 .name { font-size: 17px }
+.name, .linename { display: block }
+.linename { font-size: 13px; line-height: 1.3; color: var(--dim) }
 .time { text-align: right; font-variant-numeric: tabular-nums }
 .running .name, .running .time { font-weight: 600 }
 .done .name, .done .time { color: var(--dim) }
@@ -105,6 +111,8 @@ h1 { font-size: clamp(24px, 4vw, 30px); line-height: 1.15; font-weight: 600; let
 .more p { margin: 0 0 10px }
 .more .link { color: var(--ink) }
 .below { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 6px }
+
+.fold { display: block; font-size: 15px; font-weight: 400; margin: 0 0 4px }
 
 /* Lines and dots, in the list and in Flow. A wide invisible line (.hit) on top of each line makes it easy to click. */
 .hit { fill: none; stroke: transparent; pointer-events: stroke; cursor: pointer }
@@ -163,12 +171,15 @@ button.gb.round:hover { border-color: var(--ink); color: var(--ink) }
 .map.drag, .map.drag * { cursor: grabbing !important }
 .map svg { display: block }
 .map text { font-size: 13px; fill: var(--ink); paint-order: stroke; stroke: var(--bg); stroke-width: 4px; text-anchor: middle; pointer-events: none }
+.map .bn { font-size: 12.5px; font-weight: 500; fill: var(--dim); text-anchor: start }
 .map text.done { fill: var(--dim) }
 .map text.running { font-weight: 600 }
 .map text.you { fill: var(--hottext); font-weight: 600 }
 .map .lp[data-b] text { pointer-events: all; cursor: pointer }
 .map .st { cursor: pointer }
 .map .st:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px }
+.edge { position: absolute; top: 0; width: 44px; pointer-events: none; background: linear-gradient(to right, var(--bg), transparent); left: 0 }
+.edge.right { left: auto; right: 0; transform: scaleX(-1) }
 .stem { fill: none; stroke-width: 1.5 }
 .map > svg { overflow: visible }
 .note { position: absolute; border-top: 3px solid var(--c); padding: 8px 4px 10px; font-size: 14px; line-height: 1.4; cursor: auto; touch-action: auto }
@@ -196,7 +207,12 @@ button.gb.round:hover { border-color: var(--ink); color: var(--ink) }
   .zoom { margin-left: auto }
 }
 @media (max-width: 600px) {
-  .needs { order: 1 }
+  .wide { display: none }
+  .narrow { display: inline }
+  .sum { font-size: 14px }
+  .tools { gap: 4px 8px }
+  .views button, .needs { font-size: 14px; padding-inline: 9px }
+  .pickh:empty { display: none }
   .row { grid-template-columns: minmax(0, 1fr) auto; padding-block: 9px }
   .mid { grid-column: 1 / -1; order: 3 }
   .time { align-self: start }
@@ -474,14 +490,12 @@ function details(s, ui) {
 
 // Each plan on the page has a ui object that lasts across redraws. ui.selected is null, or a list of what is selected:
 //   a branch's name      "step:" + a step       "loop:" + the loop's last step     "line:" + the first step of a line without a name
-//   "shared:" for the steps outside every branch     "you:", "you:input" or "you:approval" for the steps that need the person
+//   "shared:" for the steps outside every branch     "you:" for the steps that need the person
 // ui.only hides everything else.
 const uis = {}, open = new Set();
 const isBranch = key => !!key && !/^(step|loop|line|shared|you):/.test(key);
 const isIn = (s, key) =>
   key === "you:" ? needsYou(s)
-  : key === "you:input" ? asks(s)
-  : key === "you:approval" ? needsYou(s) && !s.agreed
   : key === "shared:" ? !s.branch
   : s.branch === key || "step:" + s.id === key || s.groups.includes(key);
 const isOn = (ui, key) => !!ui.selected?.includes(key);
@@ -490,7 +504,7 @@ const wantsMore = e => e.shiftKey || e.metaKey || e.ctrlKey;
 const selects = (ui, key) => e => select(ui, key, wantsMore(e));
 
 function nameOf(steps, key) {
-  const fixed = { "shared:": "Shared steps", "you:": "Action needed", "you:input": "Input needed", "you:approval": "Approval needed" }[key];
+  const fixed = { "shared:": "Shared steps", "you:": "Action needed" }[key];
   if (fixed || isBranch(key)) return fixed || key;
   if (key.startsWith("step:")) return key.slice(5);
   if (key.startsWith("loop:")) return "↻ " + rounds(steps.byName[key.slice(5)]);
@@ -569,7 +583,8 @@ function loopLevels(loops, place) {
   return levels;
 }
 // A step is a dot, and a decision is a diamond. A question mark means it needs the person, and an exclamation mark that it's stuck.
-function drawDot(svg, x, y, s, attrs = {}) {
+// With ring, a running step's outline fills up with its progress.
+function drawDot(svg, x, y, s, attrs = {}, ring) {
   const running = s.status === "running", done = s.status === "done", hot = needsYou(s), bad = hot || s.status === "stuck", color = s.tint || "var(--line)", still = "pointer-events:none";
   if (hot) draws(svg, "circle", { cx: x, cy: y, r: 17, style: `fill:color-mix(in srgb,var(--hot) 24%,var(--bg));${still}` });
   if (s.options) {
@@ -577,10 +592,17 @@ function drawDot(svg, x, y, s, attrs = {}) {
     draws(svg, "path", { ...attrs, class: done ? "dia soft" : "dia", d: `M${x} ${y - r}l${r} ${r}l${-r} ${r}l${-r} ${-r}z`, "stroke-width": 3, style: done ? "--c:var(--ink)" : `fill:var(--bg);stroke:var(${bad ? "--hot" : "--ink"})` });
   } else {
     draws(svg, "circle", { ...attrs, cx: x, cy: y, r: hot ? 10 : running || bad ? 9 : 7.5, "stroke-width": s.tint ? 3 : 2.5, ...(done ? { class: "soft", style: `--c:${s.tint || "var(--dim)"}` } : { style: `fill:var(--bg);stroke:${bad ? "var(--hot)" : running && !s.tint ? "var(--ink)" : color}` }) });
+    if (ring && running && !hot) drawRing(svg, x, y, s, still);
     if (running && !hot) draws(svg, "circle", { cx: x, cy: y, r: 4.5, style: `fill:${s.tint || "var(--ink)"};${still}` });
     if (done) draws(svg, "path", { d: `M${x - 3.5} ${y}l2.5 3 4.5-5.5`, fill: "none", "stroke-width": 2, style: `stroke:var(--ink);${still}` });
   }
   if (bad) draws(svg, "text", { x, y: y + 4.5, "text-anchor": "middle", style: `font-size:13px;font-weight:700;stroke:none;fill:var(--hottext);${still}` }).textContent = hot ? "?" : "!";
+}
+// It's dashed when the progress is a guess from the clock. The circle has room for 14 dashes.
+function drawRing(svg, x, y, s, style) {
+  const r = 9, color = s.tint || "var(--ink)", turn = clamp(s.part, 0, 0.999) * 2 * Math.PI, dash = (2 * Math.PI * r) / 14;
+  draws(svg, "circle", { cx: x, cy: y, r, fill: "none", "stroke-width": 4, style: `stroke:color-mix(in srgb,${color} 25%,var(--bg));${style}` });
+  if (s.part) draws(svg, "path", { class: "ring", "data-part": s.part.toFixed(2), d: `M${x} ${y - r}A${r} ${r} 0 ${turn > Math.PI ? 1 : 0} 1 ${x + r * Math.sin(turn)} ${y - r * Math.cos(turn)}`, fill: "none", "stroke-width": 4, "stroke-dasharray": s.counted ? "" : `${dash * 0.65} ${dash * 0.35}`, style: `stroke:${color};${style}` });
 }
 // Pointing at a line or loop shows its name and what it's for. Clicking it selects it.
 function lineEvents(ui, box, svg) {
@@ -686,7 +708,7 @@ const hidePeek = ui => ui.section.querySelector(".peek")?.remove();
 
 // ---- Steps: a list with the lines on its left
 
-function row(ui, s, onclick) {
+function row(ui, s, onclick, line) {
   const b = button("s-" + s.key, `row ${s.status}${needsYou(s) ? " you" : ""}`, null, onclick), mid = el("span", "mid"), say = (text, warn) => mid.append(el("span", warn ? "ok warn" : "ok", text));
   b.style.setProperty("--c", s.tint || "var(--ink)");
   if (s.status === "running") {
@@ -708,11 +730,14 @@ function row(ui, s, onclick) {
     else if (s.maybe && s.needs.some(i => ui.steps.byName[i]?.options)) say("Only if we choose " + s.if);
     else say(other.length ? `Waits for ${shortList(other.map(x => x.name))}` : "✓ Approved");
   }
-  b.append(el("span", "name", s.name), mid, el("span", "time", left(s)));
+  const what = el("span", "what");
+  if (line) what.append(line);
+  what.append(el("span", "name", s.name));
+  b.append(what, mid, el("span", "time", left(s)));
   return b;
 }
 function stepsView(ui) {
-  const { steps, section } = ui, box = el("div", "steps"), shown = part(steps, ui.only ? steps.filter(s => isLit(ui, s)) : selectedFirst(ui)), lanes = lanesOf(shown), told = new Set();
+  const { steps, section } = ui, box = el("div", "steps"), { folded, canFold, rows: shown } = foldDone(ui, ui.only ? steps.filter(s => isLit(ui, s)) : selectedFirst(ui)), lanes = lanesOf(shown), told = new Set(), named = new Set();
   if (ui.only && ui.selected.length === 1 && isBranch(ui.selected[0])) {
     for (const p of Object.values(lanes.at)) p.lane = 0;
     lanes.count = 1;
@@ -720,7 +745,25 @@ function stepsView(ui) {
   const svg = draws(box, "svg", {}), loops = loopLevels(shown.filter(s => s.repeat && s.repeat.from !== s.id && lanes.at[s.repeat.from]), id => lanes.at[id].row);
   const laneWidth = innerWidth < 600 ? Math.min(18, 96 / lanes.count) : Math.min(20, 220 / lanes.count), loopWidth = loops.size ? laneWidth + 11 * Math.max(...loops.values()) : 0;
   box.style.paddingLeft = lanes.count * laneWidth + loopWidth + 6 + "px";
+  const fold = ui.id + "?done", toggleDone = () => {
+    flip(open, fold);
+    draw();
+  };
+  if (canFold && !folded) section.append(button("s-" + fold, "link fold", `Hide ${canFold} finished steps`, toggleDone, { "aria-expanded": true }));
   for (const s of shown) {
+    if (s === folded) {
+      const r = button("s-" + fold, "row done" + (ui.selected ? " off" : ""), null, toggleDone, { "aria-expanded": false });
+      r.append(el("span", "name", s.name), el("span", "mid"), el("span", "time", "Show"));
+      box.append(r);
+      continue;
+    }
+    // The first step of each branch also shows the branch's name.
+    let line;
+    if (s.branch && !named.has(s.branch)) {
+      named.add(s.branch);
+      line = el("span", "linename");
+      line.append(swatch(steps, s.branch), s.branch);
+    }
     const news = (ui.selected || []).filter(key => !told.has(key) && isIn(s, key));
     news.forEach(key => told.add(key));
     const r = row(ui, s, e => {
@@ -735,7 +778,7 @@ function stepsView(ui) {
       }
       byId("s-" + s.key)?.focus();
       byId("s-" + s.key)?.scrollIntoView({ block: "nearest" });
-    });
+    }, line);
     r.setAttribute("aria-expanded", open.has(s.key));
     if (!isLit(ui, s)) r.classList.add("off");
     box.append(purposes(ui, news), r);
@@ -746,6 +789,16 @@ function stepsView(ui) {
   rail();
   lineEvents(ui, box, svg);
   onResize(box, rail);
+}
+// Finished steps fold into one row, so that the list starts with what's going on now. Selected steps and steps in a running loop stay.
+// The steps that come after the folded ones are linked to that row instead, so their lines start there.
+function foldDone(ui, some) {
+  const looping = new Set(ui.steps.filter(s => s.loop && s.status !== "done").flatMap(s => s.loop)), away = some.filter(s => s.status === "done" && !looping.has(s) && !(ui.selected && isLit(ui, s)));
+  const canFold = !ui.only && away.length > 2 && !allDone(ui.steps) && away.length;
+  if (!canFold || open.has(ui.id + "?done")) return { canFold, rows: part(ui.steps, some) };
+  const gone = new Set(away.map(s => s.id)), folded = { id: "done:", key: ui.id + "?done", name: `${canFold} finished steps`, status: "done", agreed: true, branch: "", needs: [], groups: [] };
+  const rows = some.filter(s => !gone.has(s.id)).map(s => (s.needs.some(i => gone.has(i)) ? { ...s, needs: [...new Set(s.needs.map(i => (gone.has(i) ? "done:" : i)))] } : s));
+  return { canFold, folded, rows: part(ui.steps, [folded, ...rows]) };
 }
 // Selected branches, lines and loops move up together, below the steps their lines come from. Steps selected one by one stay where they are.
 function selectedFirst({ steps, selected }) {
@@ -1021,7 +1074,7 @@ function fitTitles(chart) {
 
 // ---- Flow: a chart that reads from left to right, which you can drag and zoom
 
-const EDGE = 58, LEVEL = 80, NOTE = 200, NOTE_GAP = 18, STEP = 108;
+const EDGE = 58, LEVEL = 80, NAMED = 94, NOTE = 200, NOTE_GAP = 18, STEP = 108;
 function flowView(ui) {
   const box = el("div", "map"), steps = ui.only ? onlySelected(ui) : ui.steps, chart = { ui, box, steps, ...flowLayout(steps, columnsOf(ui)) };
   ui.section.append(box);
@@ -1033,6 +1086,12 @@ function flowView(ui) {
   chart.rows = noteRows(picked.length, box.clientWidth);
   chart.picked = chart.rows ? picked : [];
   drawFlow(chart);
+  chart.edges = ["left", "right"].map(side => {
+    const e = el("i", "edge " + side);
+    e.style.height = chart.height + "px";
+    box.append(e);
+    return e;
+  });
   lineEvents(ui, box, chart.group);
   moveAndZoom(chart, picked);
   return !!chart.picked.length;
@@ -1052,7 +1111,7 @@ function onlySelected(ui) {
 }
 // Where everything goes, before zooming.
 function flowLayout(steps, column) {
-  const lanes = steps.branches.length ? null : lanesOf(steps).at, rowOf = s => (lanes ? lanes[s.id].lane : s.branch), rows = [];
+  const lanes = steps.branches.length ? null : lanesOf(steps).at, rowOf = s => (lanes ? lanes[s.id].lane : s.branch), rows = [], tall = lanes ? LEVEL : NAMED;
   if (lanes) rows.push(...new Set(steps.map(rowOf).sort((a, b) => a - b)));
   else {
     // A branch that starts from another one sits next to it, and the steps outside the branches run through the middle.
@@ -1086,9 +1145,9 @@ function flowLayout(steps, column) {
     // Leave room above the row for its loops.
     height += Math.max(0, ...own.filter(s => s.repeat).map(s => 46 + 46 * (loops.get(s) || 0)));
     top.set(r, height);
-    height += LEVEL * (1 + Math.max(...own.map(s => level[s.id])));
+    height += tall * (1 + Math.max(...own.map(s => level[s.id])));
   }
-  return { column, loops, height, columns: Math.max(...steps.map(s => column[s.id])), Y: s => top.get(rowOf(s)) + LEVEL * level[s.id] };
+  return { column, loops, height, columns: Math.max(...steps.map(s => column[s.id])), Y: s => top.get(rowOf(s)) + tall * level[s.id] };
 }
 function drawFlow(chart) {
   const { ui, box, steps, group: svg, column, Y } = chart, step = Math.max(STEP, (box.clientWidth - 2 * EDGE) / Math.max(1, chart.columns)), X = s => EDGE + column[s.id] * step;
@@ -1112,6 +1171,16 @@ function drawFlow(chart) {
     draws(g, "text", { x: at[0], y: at[1] }).textContent = text;
   }
   for (const s of steps) drawFlowStep(chart, s);
+  nameBranches(chart);
+}
+// Each branch's name is above its line, right after its first step. It ends before the branch's next step.
+function nameBranches({ ui, steps, group, X, Y, step }) {
+  for (const b of steps.branches) {
+    const own = steps.filter(s => s.branch === b), s = own.reduce((a, x) => (X(x) < X(a) ? x : a)), selfLoop = s.repeat && (s.repeat.from || s.id) === s.id, start = selfLoop ? 32 : 20;
+    const text = draws(group, "text", { x: X(s) + start, y: Y(s) - 8, class: own.some(x => isLit(ui, x)) ? "bn" : "bn off" });
+    text.textContent = b;
+    for (let name = b; name.length > 1 && text.getComputedTextLength() > step - start - 14; ) text.textContent = (name = name.slice(0, -1)).trimEnd() + "…";
+  }
 }
 function drawFlowLines({ ui, steps, group: svg, X, Y, step }) {
   const group = lineGroups(ui, svg), near = ui.selected?.filter(key => isBranch(key) || /^(step|shared):/.test(key)) || [];
@@ -1138,7 +1207,7 @@ function drawFlowLines({ ui, steps, group: svg, X, Y, step }) {
 function drawFlowStep(chart, s) {
   const { ui, group: svg, X, Y, step, textEnd } = chart, x = X(s), y = Y(s), key = "step:" + s.id, lines = [""];
   const g = draws(svg, "g", { class: isLit(ui, s) ? "st" : "st off", id: "m-" + s.key, tabindex: 0, role: "button", "aria-label": label(s) });
-  drawDot(g, x, y, s);
+  drawDot(g, x, y, s, {}, true);
   if (isOn(ui, key)) draws(g, "circle", { cx: x, cy: y, r: 15, fill: "none", "stroke-width": 2, style: "stroke:var(--ink)" });
   // The name wraps to three lines at most.
   for (const word of s.name.split(" ")) {
@@ -1223,6 +1292,9 @@ function moveAndZoom(chart, picked) {
     view.x = keep(view.x, box.clientWidth, chart.width * view.zoom);
     view.y = keep(view.y, height, height * view.zoom);
     group.setAttribute("transform", `translate(${view.x} ${view.y}) scale(${view.zoom})`);
+    // An edge fades where the chart goes on. The outer 16 pixels of the chart are empty.
+    const past = [-view.x, view.x + chart.width * view.zoom - box.clientWidth];
+    chart.edges.forEach((e, i) => (e.hidden = past[i] <= 16 * view.zoom));
     box.classList.toggle("free", view.zoom > 1.01);
     hidePeek(ui);
     drawNotes(chart, view);
@@ -1414,7 +1486,7 @@ function drawPlan(ui, now) {
   if (ui.selected && !hasNotes) selectedBelow(ui);
 }
 function drawSummary(ui, now) {
-  const { plan, steps, section } = ui, count = test => steps.filter(test).length, questions = steps.filter(asks);
+  const { plan, steps, section } = ui, many = steps.length > 1, count = test => steps.filter(test).length, questions = steps.filter(asks);
   section.append(el("h1", "", plan.title));
   if (plan.goal || plan.details) {
     const goal = el("p", "goal", plan.goal), key = ui.id + "?details", isOpen = open.has(key);
@@ -1423,33 +1495,55 @@ function drawSummary(ui, now) {
     if (isOpen) paragraphs(plan.details).forEach(text => section.append(el("p", "goal", text)));
   }
   section.append(el("p", "big", headline(steps, plan, now)));
-  const line = (name, ...parts) => {
-    const p = el("p", "sum");
-    p.append(el("b", "", name + ": "), ...parts.flatMap((x, i) => (i ? [", ", x] : [x])));
-    section.append(p);
-    return p;
-  };
-  const started = Math.min(...steps.filter(s => s.started).map(s => time(s.started))), hours = list(plan.hours).map(number), times = [];
-  if (started < now) times.push(now - started < HOUR ? "started less than an hour ago" : plural(Math.round((now - started) / HOUR), "hour") + " so far");
-  if (hours.length) times.push("first estimate " + range(hours[0], Math.max(...hours)));
-  if (times.length && !allDone(steps)) line("Time", ...times);
-  const parts = [["running", "running"], ["done", "done"], ["planned", "to go"]].map(([status, word]) => [count(s => s.status === status), word]).filter(x => x[0]).map(x => x.join(" "));
-  // With one step there's nothing to select.
-  const filter = (key, text) => (steps.length > 1 ? button("b-" + ui.id + key, "link warn", text, selects(ui, key), { "aria-pressed": isOn(ui, key) }) : el("span", "warn", text));
-  const stuck = count(s => s.status === "stuck" && !s.question), approvals = count(s => isIn(s, "you:approval"));
-  if (questions.length) parts.push(filter("you:input", plural(questions.length, "input") + " needed"));
-  if (stuck) parts.push(el("span", "warn", stuck + " stuck"));
-  if (approvals) parts.push(filter("you:approval", plural(approvals, "approval") + " needed"));
-  const sum = line("Steps", ...parts);
-  sum.classList.add("last");
+  const started = Math.min(...steps.filter(s => s.started).map(s => time(s.started))), hours = list(plan.hours).map(number), times = el("span");
+  const done = count(s => s.status === "done"), running = count(s => s.status === "running"), stuck = count(s => s.status === "stuck");
+  if (many) {
+    const bar = el("div", "total");
+    bar.setAttribute("role", "img");
+    bar.setAttribute("aria-label", `${done} of ${steps.length} steps done, ${running} running${stuck ? `, ${stuck} stuck` : ""}`);
+    for (const [n, cls] of [[done, "done"], [running, "running"], [stuck, "stuck"]]) {
+      if (!n) continue;
+      const i = el("i", cls);
+      i.style.width = (100 * n) / steps.length + "%";
+      bar.append(i);
+    }
+    section.append(bar);
+  }
+  // Phones leave out some of the words, so that this stays on one line.
+  const wide = text => el("span", "wide", text);
+  if (started < now) times.append(now - started < HOUR ? "under 1 hour" : plural(Math.round((now - started) / HOUR), "hour"), wide(" so far"));
+  if (hours.length) times.append(...(started < now ? [wide(", first estimate"), el("span", "narrow", " of")] : ["First estimate"]), " " + range(hours[0], Math.max(...hours)));
+  const sum = el("p", "sum last"), counts = [[done, "done"], [running, "running"], [steps.length - done - running - stuck, "to go"]].filter(x => x[0]).map(x => x.join(" ")).join(", ");
+  sum.append(counts);
+  if (stuck) sum.append(counts && ", ", el("span", "warn", stuck + " stuck"));
+  if (times.childNodes.length && !allDone(steps)) sum.append(" · ", times);
+  section.append(sum);
   if (steps.length < 2) sum.append(" · ", ...openAndClose(ui));
   if (!questions.length) return;
   const box = el("div", "ask");
-  box.append(el("b", "", "Input needed"), ...questions.map(s => el("div", "", `${s.name}: ${s.question}`)));
+  box.append(el("b", "", "Input needed"), ...questions.map(s => {
+    const ask = button("q-" + s.key, "", null, () => goTo(ui, s));
+    ask.append(el("span", "", s.name), ": " + s.question);
+    return ask;
+  }));
   section.append(box);
 }
+// Opens a step and scrolls to it, in the view that's showing.
+function goTo(ui, s) {
+  const key = "step:" + s.id;
+  if (ui.view !== "steps") {
+    if (!isOn(ui, key)) select(ui, key);
+  } else {
+    if (!isLit(ui, s)) clear(ui);
+    open.add(s.key);
+    draw();
+  }
+  const target = byId("s-" + s.key) || byId("m-" + s.key);
+  target?.focus({ preventScroll: true });
+  target?.scrollIntoView({ block: "center" });
+}
 function openAndClose({ id, steps }) {
-  const opened = steps.filter(s => open.has(s.key)).length, all = (text, change) => button("b-" + id + text, "link", text, () => (steps.forEach(s => change(s.key)), draw()));
+  const opened = steps.filter(s => open.has(s.key)).length, all = (text, change) => button("b-" + id + text, "link", text, () => ([...steps.map(s => s.key), id + "?done"].forEach(change), draw()));
   return [opened < steps.length && all("Expand all", key => open.add(key)), opened && all("Collapse all", key => open.delete(key))].filter(Boolean);
 }
 function toolbar(ui) {
@@ -1485,10 +1579,9 @@ function selectionHeading(ui) {
   let parts;
   if (key.startsWith("step:")) parts = [left(some[0])];
   else if (key === "you:") {
-    const inputs = some.filter(asks).length, approvals = some.filter(s => isIn(s, "you:approval")).length;
+    const inputs = some.filter(asks).length, approvals = some.filter(s => !s.agreed).length;
     parts = [[inputs && plural(inputs, "input"), approvals && plural(approvals, "approval")].filter(Boolean).join(", ")];
-  } else if (key.startsWith("you:")) parts = [plural(some.length, "step")];
-  else {
+  } else {
     const done = some.filter(s => s.status === "done").length;
     parts = [`${done} of ${some.length} done`, done < some.length && "· likely done " + day(Math.max(...some.map(s => s.end))), isBranch(key) && some[0].maybe && `· only if we choose ${some[0].if}`].filter(Boolean);
   }
@@ -1507,6 +1600,7 @@ function drawFooter(all, now) {
   for (const { plan, steps } of all) {
     const { view } = uis[plan.id], run = steps.filter(s => s.status === "running");
     if (view === "steps" && run.some(s => !s.counted)) notes.add("Striped bar: expected progress, from the clock.");
+    if (view === "flow" && run.some(s => !s.counted && !needsYou(s))) notes.add("Dashed ring: expected progress, from the clock.");
     if (view === "timeline" && run.some(s => s.late && !needsYou(s))) notes.add("Stripes: running longer than expected.");
   }
   byId("foot").replaceChildren(el("span", stale ? "warn" : "", text), notes.size ? `${text && ". "}${[...notes].join(" ")}` : "");
