@@ -23,6 +23,11 @@
 }
 :root[data-theme="light"] { color-scheme: light }
 :root[data-theme="dark"] { color-scheme: dark }
+/* What's done has a soft version of its color, in every view. */
+.gb, svg .soft { --soft: light-dark(color-mix(in srgb, var(--c) 28%, var(--bg)), color-mix(in srgb, var(--c) 40%, var(--bg))) }
+svg .soft { --edge: color-mix(in srgb, var(--c) 50%, var(--bg)) }
+svg circle.soft, svg path.dia.soft { fill: var(--soft); stroke: var(--edge) }
+svg .v.soft { stroke: var(--edge) }
 * { box-sizing: border-box; min-width: 0 }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.4 Geist, Inter, system-ui, sans-serif; padding: 28px max(16px, 5vw) 40px; overflow-x: clip }
 main, footer { max-width: 900px; margin: auto }
@@ -128,12 +133,15 @@ button.lb:hover { text-decoration: underline; text-underline-offset: 3px }
 .lb.rounds { font-size: 14px; color: var(--dim) }
 .gt { position: relative; border-top: 1px solid var(--track) }
 .gb { position: absolute; z-index: 1; height: 32px; border: 1.5px solid var(--c); border-radius: 6px; padding: 0 7px; background: none; font-size: 14px; text-align: left; overflow: hidden; white-space: nowrap }
-.gb.done { background: color-mix(in srgb, var(--c) 28%, var(--bg)); border-color: transparent; color: var(--dim) }
+.gb.done { background: var(--soft); border-color: transparent }
 .gb.running { background: color-mix(in srgb, var(--c) 9%, var(--bg)); font-weight: 600 }
+.gb.stuck { border: 2.5px solid var(--hot); background: color-mix(in srgb, var(--hot) 9%, var(--bg)); color: var(--hottext); font-weight: 600 }
+.gb.stuck.tiny::after { content: "!"; position: absolute; inset: 0; font-weight: 700; line-height: 27px; text-align: center }
 .gb.maybe { border-style: dashed }
 .gb.sel, .gb:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px }
 .gb.hot { border: 2.5px solid var(--hot); background: var(--hot); color: #141517; font-weight: 600 }
 .gb.dec { width: 20px; height: 20px; margin: 6px 0 0 -10px; padding: 0; border: 3px solid var(--ink); border-radius: 2px; background: var(--bg); transform: rotate(45deg); z-index: 2 }
+.gb.dec.done { border-color: color-mix(in srgb, var(--c) 50%, var(--bg)); background: var(--soft) }
 .gb.dec.hot { border-color: var(--hot); background: var(--hot) }
 .gb.hot.tiny::after { content: "?"; position: absolute; inset: 0; font-weight: 700; line-height: 27px; text-align: center }
 .gb.dec.hot::after { transform: rotate(-45deg); font-size: 12px; line-height: 14px }
@@ -428,6 +436,8 @@ function headline(steps, plan, now) {
 const allDone = steps => steps.every(s => s.status === "done");
 const asks = s => !!s.question && s.status !== "done";
 const needsYou = s => asks(s) || (!s.agreed && s.status !== "done");
+// Stuck, with nothing to ask the person.
+const isStuck = s => s.status === "stuck" && !needsYou(s);
 const need = s => (s.question ? "input needed" : "approval needed");
 const waitsFor = (s, steps) => s.needs.map(i => steps.byName[i]).filter(p => p && p.status !== "done");
 const roundOf = r => (r.round ? `round ${r.round}${r.max ? " of up to " + r.max : ""}` : "");
@@ -531,11 +541,11 @@ function lineGroups(ui, svg) {
   return key =>
     (groups[key] ??= draws(svg, "g", key ? { "data-b": key, id: `g-${ui.id}-${key}`, tabindex: 0, role: "button", "aria-label": nameOf(ui.steps, key) + (isBranch(key) ? " branch" : ""), "aria-pressed": isOn(ui, key) } : {}));
 }
-// Draws one line from step p to step s. It fades unless it's part of the selection.
+// Draws one line from step p to step s. It's soft if s is done, and fades unless it's part of the selection.
 function drawLine(ui, group, d, p, s, branch, reach) {
   const key = group.dataset.b, faded = ui.selected && !isOn(ui, key) && !(isLit(ui, p) && isLit(ui, s)), maybe = [p, s].some(x => x.maybe && x.branch === branch);
   const pattern = ui.steps.patterns[key], tint = ui.steps.tints[key], color = tint || (isOn(ui, key) ? "var(--ink)" : "var(--line)");
-  draws(group, "path", { d, class: faded ? "v off" : "v", fill: "none", "stroke-width": pattern ? 4.5 : tint ? 3.5 : 2.5, "stroke-linecap": "round", "stroke-dasharray": maybe ? "1 7" : "", style: `stroke:${color}` });
+  draws(group, "path", { d, class: ["v", faded && "off", s.status === "done" && "soft"].filter(Boolean).join(" "), fill: "none", "stroke-width": pattern ? 4.5 : tint ? 3.5 : 2.5, "stroke-linecap": "round", "stroke-dasharray": maybe ? "1 7" : "", style: s.status === "done" ? `--c:${color}` : `stroke:${color}` });
   if (pattern) draws(group, "path", { d, fill: "none", "stroke-width": pattern === "dots" ? 2.2 : 1.3, "stroke-linecap": "round", "stroke-dasharray": pattern === "dots" ? "0 8" : "", style: "stroke:var(--bg)" });
   if (key) draws(group, "path", { d, class: "hit", "stroke-width": reach });
 }
@@ -558,19 +568,19 @@ function loopLevels(loops, place) {
   }
   return levels;
 }
-// A step is a dot, and a decision is a diamond. A question mark means it needs the person.
+// A step is a dot, and a decision is a diamond. A question mark means it needs the person, and an exclamation mark that it's stuck.
 function drawDot(svg, x, y, s, attrs = {}) {
   const running = s.status === "running", done = s.status === "done", hot = needsYou(s), bad = hot || s.status === "stuck", color = s.tint || "var(--line)", still = "pointer-events:none";
   if (hot) draws(svg, "circle", { cx: x, cy: y, r: 17, style: `fill:color-mix(in srgb,var(--hot) 24%,var(--bg));${still}` });
   if (s.options) {
     const r = hot ? 14 : 11;
-    draws(svg, "path", { ...attrs, class: "dia", d: `M${x} ${y - r}l${r} ${r}l${-r} ${r}l${-r} ${-r}z`, "stroke-width": 3, style: `fill:var(${done ? "--ink" : "--bg"});stroke:var(${bad ? "--hot" : "--ink"})` });
+    draws(svg, "path", { ...attrs, class: done ? "dia soft" : "dia", d: `M${x} ${y - r}l${r} ${r}l${-r} ${r}l${-r} ${-r}z`, "stroke-width": 3, style: done ? "--c:var(--ink)" : `fill:var(--bg);stroke:var(${bad ? "--hot" : "--ink"})` });
   } else {
-    draws(svg, "circle", { ...attrs, cx: x, cy: y, r: hot ? 10 : running || bad ? 9 : 7.5, "stroke-width": s.tint ? 3 : 2.5, style: `fill:${done ? color : "var(--bg)"};stroke:${bad ? "var(--hot)" : running && !s.tint ? "var(--ink)" : color}` });
+    draws(svg, "circle", { ...attrs, cx: x, cy: y, r: hot ? 10 : running || bad ? 9 : 7.5, "stroke-width": s.tint ? 3 : 2.5, ...(done ? { class: "soft", style: `--c:${s.tint || "var(--dim)"}` } : { style: `fill:var(--bg);stroke:${bad ? "var(--hot)" : running && !s.tint ? "var(--ink)" : color}` }) });
     if (running && !hot) draws(svg, "circle", { cx: x, cy: y, r: 4.5, style: `fill:${s.tint || "var(--ink)"};${still}` });
-    if (done) draws(svg, "path", { d: `M${x - 3.5} ${y}l2.5 3 4.5-5.5`, fill: "none", "stroke-width": 2, style: `stroke:var(--bg);${still}` });
+    if (done) draws(svg, "path", { d: `M${x - 3.5} ${y}l2.5 3 4.5-5.5`, fill: "none", "stroke-width": 2, style: `stroke:var(--ink);${still}` });
   }
-  if (hot) draws(svg, "text", { x, y: y + 4.5, "text-anchor": "middle", style: `font-size:13px;font-weight:700;stroke:none;fill:var(--hottext);${still}` }).textContent = "?";
+  if (bad) draws(svg, "text", { x, y: y + 4.5, "text-anchor": "middle", style: `font-size:13px;font-weight:700;stroke:none;fill:var(--hottext);${still}` }).textContent = hot ? "?" : "!";
 }
 // Pointing at a line or loop shows its name and what it's for. Clicking it selects it.
 function lineEvents(ui, box, svg) {
@@ -840,17 +850,19 @@ function timelineView(ui, now) {
   const nowAt = first < now ? clamp((now - first) / (last - first), 0.15, 0.7) : 0.02;
   const X = t => (t <= now ? Math.max(0, (t - first) / (now - first || 1)) * nowAt : nowAt + ((t - now) / (last - now)) * (1 - nowAt));
   const loops = steps.filter(s => s.repeat).sort((a, b) => b.loop.length - a.loop.length), firstOf = s => steps.byName[s.repeat.from] || s;
+  // Keep room at the right edge, so that even the narrowest bar fits there.
+  const at = x => `calc((100% - 20px) * ${x})`;
   const track = cls => {
     const t = el("div", "gt" + cls), line = el("i", "nowl");
-    line.style.left = 100 * nowAt + "%";
+    line.style.left = at(nowAt);
     t.append(line);
     return t;
   };
   // Puts a bar on a track. fit() writes the first of its titles that has room.
   const place = (bar, track, titles, color, from, to, top) => {
     bar.titles = titles;
-    bar.style.cssText = `left:${100 * from}%;top:${top}px;` + (to == null ? "" : `width:calc(${100 * (to - from)}% - 3px)`);
-    bar.style.setProperty("--c", color || "var(--line)");
+    bar.style.cssText = `left:${at(from)};top:${top}px;` + (to == null ? "" : `width:calc(${at(to - from)} - 3px)`);
+    bar.style.setProperty("--c", color || (bar.matches(".done") ? "var(--dim)" : "var(--line)"));
     track.append(bar);
   };
   const addSteps = (row, some) => {
@@ -862,7 +874,7 @@ function timelineView(ui, now) {
       if (level < 0) level = ends.length;
       ends[level] = to;
       const bar = timelineBar(ui, s, !row.classList.contains("off"));
-      place(bar, row, barTitles(s, !steps.branches.length), s.tint, from, s.options ? null : to, 7 + level * 38);
+      place(bar, row, barTitles(s, !steps.branches.length), s.options && s.status === "done" ? "var(--ink)" : s.tint, from, s.options ? null : to, 7 + level * 38);
       if (s.status === "running" && !needsYou(s)) fillBar(bar, s, t => clamp((100 * (X(t) - from)) / (to - from), 0, 100), now);
     }
     row.style.minHeight = ends.length * 38 + 8 + "px";
@@ -913,7 +925,7 @@ function timelineView(ui, now) {
       const depth = loops.filter(x => x.loop.length > 1 && x.loop.includes(s)).length, name = addRow("l-" + s.key, "lb solo", [s], "step:" + s.id, s.tint && swatch(steps, s.line), s.name);
       if (name && depth) name.style.paddingLeft = 14 * depth + "px";
     }
-  chart.append(el("div"), dayAxis(now, last, nowAt, X));
+  chart.append(el("div"), dayAxis(now, last, nowAt, X, at));
   section.append(chart);
   chart.onpointermove = e => {
     chart.querySelector(".tip")?.remove();
@@ -929,8 +941,8 @@ function timelineView(ui, now) {
   onResize(chart, () => fitTitles(chart));
 }
 function timelineBar(ui, s, rowLit) {
-  const key = "step:" + s.id, hot = needsYou(s) || s.status === "stuck";
-  const cls = ["gb", s.status, hot && "hot", s.maybe && "maybe", s.options && "dec", isOn(ui, key) && "sel", rowLit && !isLit(ui, s) && "off"].filter(Boolean).join(" ");
+  const key = "step:" + s.id, hot = needsYou(s);
+  const cls = ["gb", isStuck(s) || s.status !== "stuck" ? s.status : "", hot && "hot", s.maybe && "maybe", s.options && "dec", isOn(ui, key) && "sel", rowLit && !isLit(ui, s) && "off"].filter(Boolean).join(" ");
   const bar = button("t-" + s.key, cls, "", selects(ui, key), { "aria-label": label(s) });
   peekAt(ui, bar, s);
   return bar;
@@ -938,6 +950,7 @@ function timelineBar(ui, s, rowLit) {
 // What a bar can say, longest first. When each step has its own row, the row already has the name.
 function barTitles(s, alone) {
   const percent = s.status === "running" && s.counted && Math.round(100 * s.part) + "%";
+  if (isStuck(s)) return alone ? ["Stuck"] : [`${s.name}: stuck`, "Stuck"];
   if (alone) return needsYou(s) ? [need(s)] : s.status === "done" ? [] : percent ? [`${percent} · ${left(s)}`, percent] : [left(s)];
   return needsYou(s) ? [`${s.name}: ${need(s)}`, s.name] : percent ? [`${percent} · ${s.name}`, s.name, percent] : [s.name];
 }
@@ -947,10 +960,10 @@ function fillBar(bar, s, X, now) {
   const stripes = `repeating-linear-gradient(115deg,transparent 0 4px,${mix(70)} 4px 7px) 100% 0/${100 - X(s.start + s.high * HOUR)}% 100% no-repeat`;
   bar.style.background = (s.late ? stripes + "," : "") + fill;
 }
-function dayAxis(now, last, nowAt, X) {
+function dayAxis(now, last, nowAt, X, place) {
   const axis = el("div", "ax"), short = last - now < 7 * 24 * HOUR, mark = (text, at, cls) => {
     const m = el("span", cls, text);
-    m.style.left = 100 * at + "%";
+    m.style.left = place(at);
     axis.append(m);
   };
   mark("Now", nowAt, "now");
@@ -971,10 +984,10 @@ function dayAxis(now, last, nowAt, X) {
 function fitTitles(chart) {
   chart.querySelectorAll(".gx").forEach(x => x.remove());
   for (const track of chart.querySelectorAll(".gt")) {
-    const width = track.clientWidth, now = track.querySelector(".nowl").offsetLeft, rank = b => (b.matches(".hot") ? 0 : b.matches(".running") ? 1 : 2);
+    const width = track.clientWidth, now = track.querySelector(".nowl").offsetLeft, rank = b => (b.matches(".hot, .stuck") ? 0 : b.matches(".running") ? 1 : 2);
     const bars = [...track.querySelectorAll(".gb")].sort((a, b) => rank(a) - rank(b)), taken = bars.map(b => ({ a: b.offsetLeft, z: b.offsetLeft + b.offsetWidth, top: b.offsetTop, bar: b }));
     for (const bar of bars) {
-      const hot = bar.matches(".hot"), decision = bar.matches(".dec"), round = bar.matches(".round"), { offsetLeft: a, offsetWidth: w, offsetTop: top } = bar, beside = el("span", "gx" + (hot ? " hot" : "") + (bar.matches(".off") ? " off" : ""));
+      const hot = bar.matches(".hot, .stuck"), decision = bar.matches(".dec"), round = bar.matches(".round"), { offsetLeft: a, offsetWidth: w, offsetTop: top } = bar, beside = el("span", "gx" + (hot ? " hot" : "") + (bar.matches(".off") ? " off" : ""));
       const measure = (text, bold) => {
         beside.textContent = text;
         beside.style.fontWeight = bold ? 600 : "";
@@ -1134,10 +1147,10 @@ function drawFlowStep(chart, s) {
     else lines[lines.length - 1] = longer;
   }
   if (lines.length > 3) lines.splice(2, Infinity, lines[2].replace(/[\s,.;:]+$/, "") + "…");
-  if (needsYou(s)) lines.push(need(s));
+  if (needsYou(s) || isStuck(s)) lines.push(needsYou(s) ? need(s) : "stuck");
   textEnd[s.key] = y + 20 + lines.length * 15;
   draws(g, "rect", { x: x - 42, y: y + 12, width: 84, height: 6 + lines.length * 15, fill: "transparent" });
-  lines.forEach((text, i) => (draws(g, "text", { x, y: y + 27 + i * 15, class: s.status + (needsYou(s) ? " you" : "") }).textContent = text));
+  lines.forEach((text, i) => (draws(g, "text", { x, y: y + 27 + i * 15, class: s.status + (needsYou(s) || isStuck(s) ? " you" : "") }).textContent = text));
   peekAt(ui, g, s, chart.picked.includes(s));
   g.onclick = selects(ui, key);
   g.onkeydown = e => {
@@ -1489,8 +1502,14 @@ function drawFooter(all, now) {
   const running = steps => steps.some(s => s.status === "running"), age = p => now - time(p.plan.updated), byAge = [...all].filter(p => p.plan.updated).sort((a, b) => age(b) - age(a));
   const stale = byAge.find(p => running(p.steps) && age(p) >= 3 * HOUR), shown = stale || byAge.at(-1), minutes = shown ? Math.round(age(shown) / 6e4) : 0;
   const ago = minutes < 1 ? "just now" : minutes < 60 ? minutes + " min ago" : minutes < 2880 ? Math.round(minutes / 60) + " h ago" : Math.round(minutes / 1440) + " days ago";
-  const text = !shown ? "" : stale && all.length > 1 ? `${stale.plan.title} was last updated ${ago}` : "Updated " + ago, guessed = all.some(p => p.steps.some(s => s.status === "running" && !s.counted));
-  byId("foot").replaceChildren(el("span", stale ? "warn" : "", text), guessed ? ". Striped bar: expected progress, from the clock." : "");
+  const text = !shown ? "" : stale && all.length > 1 ? `${stale.plan.title} was last updated ${ago}` : "Updated " + ago, notes = new Set();
+  // What the stripes mean depends on the view.
+  for (const { plan, steps } of all) {
+    const { view } = uis[plan.id], run = steps.filter(s => s.status === "running");
+    if (view === "steps" && run.some(s => !s.counted)) notes.add("Striped bar: expected progress, from the clock.");
+    if (view === "timeline" && run.some(s => s.late && !needsYou(s))) notes.add("Stripes: running longer than expected.");
+  }
+  byId("foot").replaceChildren(el("span", stale ? "warn" : "", text), notes.size ? `${text && ". "}${[...notes].join(" ")}` : "");
 }
 
 // ---- Loading the plans
