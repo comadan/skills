@@ -13,14 +13,13 @@
   --track: light-dark(#e9eaec, #2b2d31);
   --hot: #ff4f00;
   --hottext: light-dark(#bd3a00, #ff8a55);
-  /* One color per branch, in the order the branches appear, or per lane when no branches are named. The seventh and later ones share the gray. */
+  /* One color per branch, in the order the branches appear, or per lane when no branches are named. After the sixth, the colors repeat with a stripe and then with dots. */
   --b0: light-dark(#257de0, #338ced);
   --b1: light-dark(#00b894, #00a888);
   --b2: light-dark(#f2a600, #d28e05);
   --b3: light-dark(#ee7fac, #e24d8b);
   --b4: light-dark(#008a17, #0aac23);
   --b5: light-dark(#6a4ce2, #9887ef);
-  --b6: light-dark(#82878f, #858b94);
 }
 :root[data-theme="light"] { color-scheme: light }
 :root[data-theme="dark"] { color-scheme: dark }
@@ -35,6 +34,8 @@ button:focus-visible { outline: 2px solid var(--ink) }
 .warn { color: var(--hottext); font-weight: 500 }
 .off { opacity: .4 }
 .swatch { display: inline-block; flex: none; width: 11px; height: 11px; border-radius: 3px; margin-right: 8px; background: var(--c) }
+.swatch.stripe { background: linear-gradient(var(--c) 4px, var(--bg) 4px 7px, var(--c) 7px) }
+.swatch.dots { background: radial-gradient(circle, var(--bg) 2.5px, var(--c) 3px) }
 .link { border: 0; background: none; padding: 4px 0; font-weight: 500; text-decoration: underline; text-underline-offset: 3px }
 
 /* The top of a plan */
@@ -213,9 +214,9 @@ const el = (tag, cls, text) => {
   if (text != null) e.textContent = text;
   return e;
 };
-const swatch = color => {
-  const e = el("span", "swatch");
-  e.style.setProperty("--c", color);
+const swatch = (steps, key) => {
+  const e = el("span", "swatch " + (steps.patterns[key] || ""));
+  e.style.setProperty("--c", steps.tints[key] || "var(--line)");
   return e;
 };
 // Every button has an id, so it can get the focus back after the page redraws.
@@ -315,15 +316,19 @@ function derive(plan, now, choices = {}) {
     }
   }
   const allBranches = [...new Set(saved.map(s => s.branch).filter(Boolean))];
-  const shade = n => `var(--b${Math.min(6, n)})`;
-  // The color of each branch. Without branches, lines of steps that run side by side get a color each, by lane.
-  steps.tints = Object.fromEntries(allBranches.map((b, n) => [b, shade(n)]));
+  // The color of each branch, and the pattern that tells it from an earlier one with the same color. Without branches, lines of steps that run side by side get these by lane.
+  Object.assign(steps, { tints: {}, patterns: {} });
+  const paint = (key, n) => {
+    steps.tints[key] = `var(--b${n % 6})`;
+    steps.patterns[key] = ["", "stripe", "dots"][Math.floor(n / 6) % 3];
+  };
+  allBranches.forEach(paint);
   steps.byName = byName;
   steps.branches = allBranches.filter(b => steps.some(s => s.branch === b));
   findLines(steps);
   if (!allBranches.length) {
     const { at, count } = lanesOf(steps);
-    if (count > 1) for (const s of steps) steps.tints[s.line] ??= shade(at[s.id].lane);
+    if (count > 1) for (const s of steps) if (!steps.tints[s.line]) paint(s.line, at[s.id].lane);
   }
   for (const s of steps) {
     s.tint = steps.tints[s.branch || s.line] || "";
@@ -336,7 +341,7 @@ function derive(plan, now, choices = {}) {
   return steps;
 }
 // Some of the steps, with the same extras as the whole list.
-const part = (steps, some) => Object.assign([...some], { tints: steps.tints, byName: Object.fromEntries(some.map(s => [s.id, s])), branches: steps.branches.filter(b => some.some(s => s.branch === b)) });
+const part = (steps, some) => Object.assign([...some], { tints: steps.tints, patterns: steps.patterns, byName: Object.fromEntries(some.map(s => [s.id, s])), branches: steps.branches.filter(b => some.some(s => s.branch === b)) });
 
 // How far along a step is, and the least and most hours it has left. A count like "312 of 750 rounds" gives a better answer than the clock.
 function timeLeft(s, plan, now) {
@@ -529,8 +534,9 @@ function lineGroups(ui, svg) {
 // Draws one line from step p to step s. It fades unless it's part of the selection.
 function drawLine(ui, group, d, p, s, branch, reach) {
   const key = group.dataset.b, faded = ui.selected && !isOn(ui, key) && !(isLit(ui, p) && isLit(ui, s)), maybe = [p, s].some(x => x.maybe && x.branch === branch);
-  const tint = ui.steps.tints[key], color = tint || (isOn(ui, key) ? "var(--ink)" : "var(--line)");
-  draws(group, "path", { d, class: faded ? "v off" : "v", fill: "none", "stroke-width": tint ? 3.5 : 2.5, "stroke-linecap": "round", "stroke-dasharray": maybe ? "1 7" : "", style: `stroke:${color}` });
+  const pattern = ui.steps.patterns[key], tint = ui.steps.tints[key], color = tint || (isOn(ui, key) ? "var(--ink)" : "var(--line)");
+  draws(group, "path", { d, class: faded ? "v off" : "v", fill: "none", "stroke-width": pattern ? 4.5 : tint ? 3.5 : 2.5, "stroke-linecap": "round", "stroke-dasharray": maybe ? "1 7" : "", style: `stroke:${color}` });
+  if (pattern) draws(group, "path", { d, fill: "none", "stroke-width": pattern === "dots" ? 2.2 : 1.3, "stroke-linecap": "round", "stroke-dasharray": pattern === "dots" ? "0 8" : "", style: "stroke:var(--bg)" });
   if (key) draws(group, "path", { d, class: "hit", "stroke-width": reach });
 }
 // A loop is a dashed arrow back to its first step. A loop with more than one step can be selected.
@@ -702,7 +708,7 @@ function stepsView(ui) {
     lanes.count = 1;
   }
   const svg = draws(box, "svg", {}), loops = loopLevels(shown.filter(s => s.repeat && s.repeat.from !== s.id && lanes.at[s.repeat.from]), id => lanes.at[id].row);
-  const laneWidth = innerWidth < 600 ? Math.min(18, 96 / lanes.count) : 20, loopWidth = loops.size ? laneWidth + 11 * Math.max(...loops.values()) : 0;
+  const laneWidth = innerWidth < 600 ? Math.min(18, 96 / lanes.count) : Math.min(20, 220 / lanes.count), loopWidth = loops.size ? laneWidth + 11 * Math.max(...loops.values()) : 0;
   box.style.paddingLeft = lanes.count * laneWidth + loopWidth + 6 + "px";
   for (const s of shown) {
     const news = (ui.selected || []).filter(key => !told.has(key) && isIn(s, key));
@@ -897,14 +903,14 @@ function timelineView(ui, now) {
     for (const b of ["", ...steps.branches]) {
       const some = steps.filter(s => s.branch === b);
       if (!some.length) continue;
-      addRow(`l-${ui.id}-${b}`, "lb", some, b || "shared:", swatch(steps.tints[b] || "var(--line)"), b || "Shared steps");
+      addRow(`l-${ui.id}-${b}`, "lb", some, b || "shared:", swatch(steps, b), b || "Shared steps");
       loops.filter(s => s.branch === b).forEach(addLoop);
     }
   else
     // One row per step, indented under the loops it's in.
     for (const s of steps) {
       loops.filter(x => firstOf(x) === s).forEach(addLoop);
-      const depth = loops.filter(x => x.loop.length > 1 && x.loop.includes(s)).length, name = addRow("l-" + s.key, "lb solo", [s], "step:" + s.id, s.tint && swatch(s.tint), s.name);
+      const depth = loops.filter(x => x.loop.length > 1 && x.loop.includes(s)).length, name = addRow("l-" + s.key, "lb solo", [s], "step:" + s.id, s.tint && swatch(steps, s.line), s.name);
       if (name && depth) name.style.paddingLeft = 14 * depth + "px";
     }
   chart.append(el("div"), dayAxis(now, last, nowAt, X));
@@ -1461,7 +1467,7 @@ function hint({ steps, view }) {
 function selectionHeading(ui) {
   const { steps, selected } = ui, some = steps.filter(s => isLit(ui, s)), key = selected.length === 1 ? selected[0] : "", heading = el("div", "pickd"), title = el("b"), says = el("span", "state");
   title.title = shortList(selected.map(k => nameOf(steps, k)));
-  if (steps.tints[key]) title.append(swatch(steps.tints[key]));
+  if (steps.tints[key]) title.append(swatch(steps, key));
   title.append(title.title);
   let parts;
   if (key.startsWith("step:")) parts = [left(some[0])];
